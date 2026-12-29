@@ -70,3 +70,10 @@ Hallazgos y tareas:
 - Los comentarios de Workshop plantean dos riesgos a evitar: restricciones de venta de objetos robados demasiado rígidas y mensajes repetidos de “breaks the law” al abrir cofres. Son reportes/criterios de diseño, no bugs confirmados en Meitou.
 
 El desglose, los valores observados y las limitaciones están en [docs/REFERENCE_MOD_ANALYSIS.md](docs/REFERENCE_MOD_ANALYSIS.md). El backlog accionable está en [docs/FEATURE_BACKLOG.md](docs/FEATURE_BACKLOG.md). No se copian IDs, registros, assets ni dependencias de los mods.
+
+
+## Primera prioridad de desarrollo: una cadena integrada
+
+La primera cadena objetivo es infiltración comercial → cerradura → robo → testigos/atribución → respuesta de guardias → escape/persistencia → venta en fence. El trabajo se dividirá en gates: (0) auditoría de APIs/FCS/identidad de objetos/save-load, (1) dominio puro y pruebas, (2) adaptadores Meitou, (3) datos/balance, (4) escenarios completos in-game.
+
+El registro de incidente correlaciona hechos de una misma acción/localización, pero mantiene independientes detección, atribución y respuesta. La procedencia del objeto y el conocimiento del comprador son conceptos distintos: un comerciante no obtiene conocimiento global por arte de magia. El backlog prioriza P0 (viabilidad técnica) antes de conectar runtime. Ver [docs/VERTICAL_SLICE_SHOP_INFILTRATION.md](docs/VERTICAL_SLICE_SHOP_INFILTRATION.md).

@@ -69,3 +69,22 @@ Estos ejes no son una única máquina de estados lineal. Un personaje puede ser 
 | Evitar duplicación de delito/avisos al forzar cerraduras | Lección de compatibilidad/reportes de Realistic Thieving | 5 / 6 / 9 | Un evento de apertura no genera alertas duplicadas ni spam. |
 
 Detalle y evidencia por versión: [REFERENCE_MOD_ANALYSIS.md](REFERENCE_MOD_ANALYSIS.md). Tareas ejecutables: [FEATURE_BACKLOG.md](FEATURE_BACKLOG.md).
+
+
+## Primera cadena integrada: comercio → fence
+
+La primera experiencia vertical une estas áreas: infiltración comercial (2), robo (3), noqueos/seguridad (4), cerraduras (5), guardias (6), equipo (7) y consecuencias/persistencia (9), para terminar en la venta clandestina.
+
+La unidad de correlación será un incidente comercial con actor, establecimiento/autoridad, acción, testigos, evidencia, atribución, respuesta, objetos afectados y expiración. No es una cuarta máquina de estados: conserva tres ejes independientes y evidencia asociada.
+
+| Etapa | Entrada necesaria | Resultado que consume la siguiente etapa |
+|---|---|---|
+| Intrusión | Zona, propiedad, autoridad y observación válida | Sospecha local; no crimen automático. |
+| Cerradura | Tipo, valor, facción, habilidad y desafío estable | Resultado de apertura/fallo; no delitos duplicados. |
+| Robo | Evento de transferencia, legalidad local e identidad del objeto | Procedencia del objeto y posible evidencia. |
+| Testigo/atribución | Observación real e identidad del actor si está disponible | Crimen no conocido, presenciado sin atribución o atribuido. |
+| Guardia | Autoridad, evidencia, gravedad y contexto | Ninguna respuesta, advertencia, refuerzos o agresión justificada. |
+| Escape/persistencia | Hechos conocidos, testigos y save/load | Memoria contextual y expiración limitada. |
+| Venta | Procedencia, perfil del comprador, conocimiento, dinero y reposición | Aceptación/rechazo/precio sin conocimiento global mágico. |
+
+El detalle, los escenarios A–J y los gates técnicos están en [VERTICAL_SLICE_SHOP_INFILTRATION.md](VERTICAL_SLICE_SHOP_INFILTRATION.md). Los hooks de percepción guardia-jugador y procedencia persistente de objetos siguen siendo bloqueos hasta verificarlos en Meitou.

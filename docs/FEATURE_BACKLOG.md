@@ -4,6 +4,44 @@ Estas son tareas de diseño/desarrollo incorporadas a Stealth Rebalanced a parti
 
 Las casillas se marcan solo cuando existe implementación, pruebas y validación in-game. El detalle de origen está en [REFERENCE_MOD_ANALYSIS.md](REFERENCE_MOD_ANALYSIS.md).
 
+## Orden de trabajo: primera cadena vertical
+
+No desarrollar estas mecánicas como sistemas inconexos. La primera cadena jugable objetivo es **infiltración comercial → cerradura → robo → evidencia/atribución → guardias → escape/persistencia → fence**. El diseño de esta cadena, sus escenarios y los bloqueos están en [VERTICAL_SLICE_SHOP_INFILTRATION.md](VERTICAL_SLICE_SHOP_INFILTRATION.md).
+
+### P0 — Gate técnico (bloquea runtime)
+
+- [ ] Auditar si Meitou expone percepción de guardias sobre personajes del jugador.
+- [ ] Auditar propiedad, zonas restringidas y autoridad local de guardias/comerciantes.
+- [ ] Verificar identidad de objetos, apilamiento, transferencias y persistencia de metadatos por instancia.
+- [ ] Verificar la relación entre eventos de toma de objetos, testigos y atribución del crimen.
+- [ ] Verificar serialización/save-load de memoria de testigos e incidentes.
+- [ ] Inspeccionar los FCS records y AI packages de tiendas, cerraduras, guardias y prendas en la versión objetivo.
+
+### P1 — Dominio puro y contratos
+
+- [ ] Diseñar el registro de incidente comercial como agregado de actor, ubicación, acción, testigos, evidencia, atribución, respuesta y expiración.
+- [ ] Mantener detección, atribución del delito y respuesta como ejes independientes.
+- [ ] Definir procedencia de objetos robados sin depender de nombres de objetos o flags globales.
+- [ ] Definir política de comprador por perfil/facción, conocimiento, categoría de objeto, liquidez y reposición.
+- [ ] Definir control de repetición por actor/objetivo/establecimiento/acción sin castigo ilimitado.
+- [ ] Escribir pruebas puras para los escenarios A–J del documento de la primera cadena.
+
+### P2 — Integración y datos
+
+- [ ] Conectar únicamente los eventos/sistemas que pasen el P0.
+- [ ] Implementar perfiles de seguridad de tiendas y cerraduras en datos FCS si el code mod no es el lugar correcto.
+- [ ] Implementar la respuesta de guardias sin polling global ni alteración de facciones ajenas.
+- [ ] Implementar venta a fences y rechazo contextual de compradores legítimos.
+- [ ] Mantener procedencia y consecuencias correctas tras guardar/cargar.
+
+### P3 — Balance transversal
+
+- [ ] Balancear resistencia al noqueo por rol del NPC.
+- [ ] Balancear horarios/AI packages comerciales.
+- [ ] Auditar acumulación de bonos de sigilo/asesinato.
+- [ ] Balancear rentabilidad de botín sin destruir crafting.
+- [ ] Validar la cadena completa con UWE activado/desactivado y varios load orders.
+
 ## A. Botín robado, fences y economía clandestina
 
 Referencia principal: **Realistic Trading**.
