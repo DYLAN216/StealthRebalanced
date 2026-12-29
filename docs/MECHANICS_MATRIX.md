@@ -53,3 +53,19 @@ Estos ejes no son una única máquina de estados lineal. Un personaje puede ser 
 4. Confirmar persistencia segura por personaje, objetivo, facción y guardado.
 5. Auditar el widget/indicador de detección sin tocar la simulación.
 6. Solo entonces dividir las áreas en PRs pequeños con tests y escenarios in-game.
+
+
+## Funciones incorporadas desde las referencias
+
+| Función a desarrollar | Referencia | Área del diseño | Requisito de aceptación |
+|---|---|---|---|
+| Vender objetos robados a compradores clandestinos según perfil/facción | Realistic Trading | 3. Robo y hurto / 9. Consecuencias | Los fences compran; comerciantes ordinarios aplican reglas contextuales sin conocimiento global. |
+| Liquidez y reposición distinta para fences y tiendas | Realistic Trading | 3. Robo y hurto | Dinero, categorías de compra y reposición impiden tanto el bloqueo como el farmeo infinito. |
+| Reequilibrar valor del botín saqueado frente al crafting | Realistic Trading | 3. Robo y hurto / 7. Equipamiento y progresión | El botín de alto valor no destruye la progresión y el crafting conserva viabilidad. |
+| Aumentar resistencia al noqueo de dueños y guardias comerciales | Realistic Thieving | 4. Asesinato y noqueos | Protección por rol, no invulnerabilidad universal. |
+| Mejorar rutinas y AI de guardias comerciales | Realistic Thieving | 2. Infiltración / 6. Guardias | Las tiendas no tienen ventanas de sueño triviales ni guardias con rutinas rotas. |
+| Perfiles de cerradura por facción, tipo y valor | Realistic Thieving | 5. Cerraduras e infiltración | Diferenciar contenedores, puertas, jaulas y ruinas; skill relevante y variación estable. |
+| Auditar acumulación de bonos de sigilo/asesinato en ropa | Realistic Thieving | 7. Equipamiento y progresión | Equipo especializado útil, pero sin hacer infalible al personaje. |
+| Evitar duplicación de delito/avisos al forzar cerraduras | Lección de compatibilidad/reportes de Realistic Thieving | 5 / 6 / 9 | Un evento de apertura no genera alertas duplicadas ni spam. |
+
+Detalle y evidencia por versión: [REFERENCE_MOD_ANALYSIS.md](REFERENCE_MOD_ANALYSIS.md). Tareas ejecutables: [FEATURE_BACKLOG.md](FEATURE_BACKLOG.md).

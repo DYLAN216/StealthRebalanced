@@ -93,3 +93,30 @@ La especificación de [DESIGN_SPEC.md](DESIGN_SPEC.md) define el resultado desea
 ## Condición de release
 
 Una mecánica no se considera terminada por compilar. Requiere pruebas automatizadas, RefCheck, validación de paquete y escenarios in-game de su área. Las áreas sin una API o ruta FCS verificada deben permanecer marcadas como investigación, no simularse con callbacks inventados.
+
+
+## Pruebas derivadas de Realistic Trading y Realistic Thieving
+
+### Mercado de objetos robados
+
+- Un objeto robado se vende a fences/compradores autorizados y se rechaza o penaliza según política de comerciante.
+- Tech Hunters y outlaws se prueban como compradores clandestinos cuando la política los clasifique así.
+- Un comerciante distante no conoce automáticamente el robo sin motivo de conocimiento, facción o testigo.
+- El dinero y stock de fences se reponen según su perfil.
+- Vender repetidamente botín de alto valor no crea una economía infinita.
+- La economía de fabricación permanece viable y no recibe nerfs generales sin pruebas.
+
+### Tiendas y noqueos
+
+- Comparar dueño, guardia comercial, guardia de ciudad, NPC común y objetivo importante.
+- Verificar resistencia al noqueo por rol y estadísticas, con equipo comparable.
+- Probar horarios distintos, cambios de turno y guardias que protegen el interior del comercio.
+- Asegurar que no haya una ventana universal de sueño ni rutinas bloqueadas.
+
+### Cerraduras y equipo
+
+- Probar perfiles de contenedor, puerta, jaula/celda y ruina por facción y valor.
+- Verificar variación estable ante save/load y que no se pueda rerollear gratuitamente.
+- Comparar personajes con baja/alta habilidad de lockpicking.
+- Auditar acumulación de bonos de sigilo y asesinato de prendas y comprobar que el experto siga siendo vulnerable.
+- Confirmar que abrir una cerradura no duplique eventos de delito ni mensajes de infracción.

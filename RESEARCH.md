@@ -52,3 +52,21 @@ These are research references. The mod must not depend on UWE or copy its assets
 - A general player-to-guard detection callback and generic lockpick-result observer have not been verified.
 
 See [docs/API_AUDIT.md](docs/API_AUDIT.md). Unknown hooks must remain unknown until source inspection or a test proves them.
+
+
+## Análisis de Realistic Trading y Realistic Thieving
+
+Se analizaron los dos ZIP entregados, incluidos sus archivos binarios `.mod`:
+
+- Realistic Trading: filetype 17, 205 registros, metadato interno de actualización 2023-01-31.
+- Realistic Thieving: filetype 17, 92 registros, metadato interno de actualización 2021-01-28.
+
+Los ZIP no son las versiones más recientes de Workshop: las páginas muestran actualizaciones posteriores en 2024. La página de Realistic Thieving registra el 26-10-2024 una reversión de cambios accidentales al multiplicador de knockout. No usar valores antiguos como balance vigente.
+
+Hallazgos y tareas:
+- Realistic Trading aborda procedencia/venta de bienes robados, compradores clandestinos, liquidez y reposición de vendedores, valores del botín y demanda de NPC. En el ZIP se observan, entre otros, 37 cambios de reposición, 34 de dinero de vendedores, 87 de salarios y dos registros de bares con `buys stolen = 0`.
+- Realistic Thieving aborda resistencia de dueños/guardias, AI de comercios, cerraduras de puertas/contenedores/jaulas y ruinas, además de modificadores de ropa. En el ZIP se observan un mínimo global de lockpick 6.0, 38 perfiles de contenedores, 12 de puertas, 11 de jaulas, 11 de randomización y 17 modificadores de sigilo en prendas.
+- La descripción actual promete horarios de sueño menos predecibles, pero el snapshot recibido solo permitió identificar referencias a AI packages de tiendas; el cambio concreto de horario queda pendiente de inspección.
+- Los comentarios de Workshop plantean dos riesgos a evitar: restricciones de venta de objetos robados demasiado rígidas y mensajes repetidos de “breaks the law” al abrir cofres. Son reportes/criterios de diseño, no bugs confirmados en Meitou.
+
+El desglose, los valores observados y las limitaciones están en [docs/REFERENCE_MOD_ANALYSIS.md](docs/REFERENCE_MOD_ANALYSIS.md). El backlog accionable está en [docs/FEATURE_BACKLOG.md](docs/FEATURE_BACKLOG.md). No se copian IDs, registros, assets ni dependencias de los mods.

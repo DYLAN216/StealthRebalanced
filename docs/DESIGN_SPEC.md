@@ -144,3 +144,17 @@ La persistencia debe tener límites y contexto: no es una memoria global e infin
 - **No Sneak Detection Arrows:** referencia para reducir el feedback visual explícito sin cambiar detección.
 
 Son referencias conceptuales. Stealth Rebalanced debe implementar sus propias reglas y mantener independencia técnica.
+
+
+## Funciones adicionales tomadas como referencia de mods existentes
+
+El análisis funcional y los límites de las versiones recibidas están en [REFERENCE_MOD_ANALYSIS.md](REFERENCE_MOD_ANALYSIS.md). Las tareas concretas de desarrollo están en [FEATURE_BACKLOG.md](FEATURE_BACKLOG.md).
+
+- **Mercado clandestino:** permitir vender objetos robados a fences y compradores de perfiles/facciones apropiados; diferenciar su liquidez y reposición. El conocimiento del origen del objeto debe tener contexto, no ser global.
+- **Economía del botín:** limitar la rentabilidad de objetos saqueados de alto valor y evitar bucles de reventa, sin destruir la economía de crafting.
+- **Seguridad comercial:** dueños y guardias de tiendas deben ser objetivos más difíciles que NPC comunes; sus estadísticas y protección deben escalar por rol y relevancia.
+- **Rutinas comerciales:** investigar y mejorar AI packages y horarios de tiendas para que el jugador no pueda explotar una única ventana de sueño. El horario concreto del ZIP antiguo no quedó verificado.
+- **Cerraduras por contexto:** puertas, contenedores, jaulas y ruinas deben tener perfiles diferenciados por facción, valor y función, con variabilidad controlada.
+- **Bonos de equipo:** auditar la acumulación de multiplicadores de sigilo/asesinato; conservar especialización sin permitir resultados infalibles.
+
+Estas referencias no justifican copiar los valores, registros o soluciones internas de los mods originales. Cada función debe tener una implementación propia, pruebas y una ruta técnica verificada en Meitou.

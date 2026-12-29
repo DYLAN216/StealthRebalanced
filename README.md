@@ -20,7 +20,7 @@ El alcance funcional queda organizado en nueve áreas:
 8. Interfaz e información de detección.
 9. Consecuencias y persistencia.
 
-La especificación completa y sus reglas de equilibrio están en [docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md). La matriz de implementación está en [docs/MECHANICS_MATRIX.md](docs/MECHANICS_MATRIX.md).
+La especificación completa y sus reglas de equilibrio están en [docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md). La matriz de implementación está en [docs/MECHANICS_MATRIX.md](docs/MECHANICS_MATRIX.md). El análisis de los mods de referencia está en [docs/REFERENCE_MOD_ANALYSIS.md](docs/REFERENCE_MOD_ANALYSIS.md) y sus tareas en [docs/FEATURE_BACKLOG.md](docs/FEATURE_BACKLOG.md).
 
 ## Estado técnico actual
 
