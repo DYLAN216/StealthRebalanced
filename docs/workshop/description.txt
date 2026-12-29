@@ -1,10 +1,17 @@
-[h1]Example Mod[/h1]
+[h1]Stealth Rebalanced[/h1]
 
-What the mod does, in a sentence or two. Replace this text before the first release (docs/steam-workshop.md, This mod's page).
+An independent stealth and infiltration rebalance for Kenshi, built for MeitouClient.
 
-[h2]Features[/h2]
+[h2]Development status[/h2]
+
+This project is in an early research and prototyping stage. The current build does not change gameplay or alter guard detection, theft, lockpicking, assassination, or equipment balance.
+
+[h2]Design goals[/h2]
 [list]
-[*]One line for each thing a player gets.
+[*]Make stealth detection contextual rather than binary.
+[*]Separate suspicion and investigation from confirmed criminal actions.
+[*]Rebalance theft, pickpocketing, lockpicking, and assassination without breaking faction attribution.
+[*]Keep the mod independent of UWE and other gameplay overhauls.
 [/list]
 
 [h2]Install[/h2]

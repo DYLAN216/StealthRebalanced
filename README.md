@@ -1,78 +1,41 @@
-# Meitou mod template
+# Stealth Rebalanced
 
-Template for a [MeitouClient](https://github.com/Meitou-Modding-Ecosystem/MeitouClient) code mod repo in the Meitou-Modding-Ecosystem
-org. GPL-3.0-or-later.
+An independent stealth, infiltration and criminal-systems rebalance for Kenshi on MeitouClient.
 
-- Build and run locally with Visual Studio, VS Code or the terminal (this repo's engine or the installed launcher, deployed to the game): [docs/play.md](docs/play.md).
-- Setting up the repos on your machine: [docs/local-development.md](docs/local-development.md).
-- Instructing agents on a change that spans repos: [docs/agents-across-repos.md](docs/agents-across-repos.md).
-- Agent rules for the engine pin, versions, CI and releases: [CLAUDE.md](CLAUDE.md) (same as `AGENTS.md`); step-by-step procedures:
-  `.claude/skills/meitou-engine-release`.
-- Checking a built mod against the newest Meitou release (CI does it on every PR): [docs/refcheck.md](docs/refcheck.md).
-- Publishing the mod to the Steam Workshop for the first time, then on every release: [docs/steam-workshop.md](docs/steam-workshop.md).
-- Publishing each release to Nexus Mods too (optional, with the author's own key; Actions, "Check Nexus setup" checks it):
-  [GutenStructure docs/nexus-mods.md](https://github.com/TheIvoryDisaster/GutenStructure/blob/beta/docs/nexus-mods.md).
-- Turning `.glb` models (Meshy, Hi3D, Blender) into buildable structures, no FCS needed: [docs/structures.md](docs/structures.md);
-  getting a generated model's polycount, size and textures right first: [docs/model-prep.md](docs/model-prep.md).
+The project does not depend on UWE. UWE and other Workshop mods are design references only; no third-party assets or records are bundled.
 
-## Use this template
+## Current state
 
-1. Create the repo from this template on GitHub (Use this template > Create a new repository), then clone it with
-   `git clone --recurse-submodules <your repo URL>`.
-2. Rename `ExampleMod` to your mod's name: the folders `ExampleMod` and `ExampleMod.Tests`, the files inside them named `ExampleMod*`, the
-   `AssemblyName`/`RootNamespace` in both `.csproj` files, the namespaces, and the paths in `MeitouMod.slnx` (rename that file too).
-3. In `meitou.json` set `id` (`<author-or-mod>.<name>`), `assemblies` and `entry`; keep the version only there.
-   Ask for a number block if the mod will claim task types or dialogue codes, and fill in `## Numbers` below.
-   In `.github/workflows/release.yml` set the tag prefix, and `mod-folder` and `slug` in both the `release` and `nexus` jobs
-   (`<mod-name>`, as in the tag `<mod-name>-v<version>`).
-   Replace the line in `<Mod>/changes.json`: the What's new window players see after an update
-   ([what's new](https://github.com/TheIvoryDisaster/GutenStructure/blob/beta/docs/whats-new.md)). Each version bump that changes what players
-   get adds an entry at its top.
-   Translate each text a player sees in `<Mod>/Locale/<code>.json`, one per language
-   ([translations](https://github.com/TheIvoryDisaster/GutenStructure/blob/beta/docs/translations.md); skill `.agents/skills/translate-meitou-mod`).
-   Replace `docs/workshop/description.txt` with the Steam Workshop description before the first release
-   ([docs/steam-workshop.md](docs/steam-workshop.md#this-mods-page)).
-4. Open the `.slnx` in Visual Studio and press F5 ([docs/play.md](docs/play.md)).
+This repository is an early technical prototype, not a finished gameplay mod.
 
-## Numbers
+- The Meitou entry point loads the mod's translations and the standard What's New settings.
+- `SuspicionModel` is a deterministic, engine-independent calculation intended for future guard-suspicion work. Its coefficients are provisional and it is not called by the game.
+- `DetectionOutcome` is a design vocabulary for separating suspicion, investigation, identification and confirmed crime. It is not wired to the simulation.
+- No runtime world system or gameplay observer is registered yet. The current build does not rebalance guard detection, theft, pickpocketing, lockpicking, assassination or equipment.
 
-Task types (`AddGoalType`, `AddJobType`) and dialogue codes (`AddDialogueCondition`, `AddDialogueEffect`) are shared by every loaded mod, and the
-game refuses a mod that claims one already taken. Each mod claims numbers only inside its own block of 100
-([mod number blocks](https://github.com/TheIvoryDisaster/GutenStructure/blob/beta/docs/numbers.md)) and lists them here; `NumbersTests` checks
-the list against the block. Replace this paragraph with the mod's block line, e.g. `Block 4400-4499`, and a table:
+See [the API audit](docs/API_AUDIT.md), [mechanics matrix](docs/MECHANICS_MATRIX.md) and [test plan](docs/TEST_PLAN.md) for implementation boundaries.
 
-| Number | Pool | Use |
-| --- | --- | --- |
+## Development
 
-## Layout
+Clone with submodules:
 
-- `engine/`: MeitouClient as a git submodule, pinned to the engine commit the mod builds against. `git pull` does not move it: after
-  every pull run `powershell -ExecutionPolicy Bypass -File tools\Update-Local.ps1 -Clean -Build`
-  ([keep clones current](docs/local-development.md#keep-clones-current)).
-- `<Mod>/`: the mod's project, `meitou.json`, `changes.json` (the What's new list, newest first) and `Locale/` (its texts in each language). `<Mod>.Tests/`: its tests (synthetic worlds, no game install needed).
-  `<Mod>.Data/` (optional): a generator that writes `<Mod>.mod` from the installed game. `<Mod>/Structures/` (optional): `.glb` models
-  imported as buildable structures on deploy ([docs/structures.md](docs/structures.md)).
-- `meitou.lock.json`: the framework releases the mods build against
-  ([framework lock](https://github.com/TheIvoryDisaster/GutenStructure/blob/beta/docs/framework-lock.md)); the Framework update workflow moves it
-  to new releases and merges when CI passes ([framework update](https://github.com/TheIvoryDisaster/GutenStructure/blob/beta/docs/framework-update.md)).
-- `Play/`: one-click build, deploy and run.
-- `tools/`: `Update-Local.ps1`, the local pull and engine-pin check ([keep clones current](docs/local-development.md#keep-clones-current));
-  `Install-KenshiCommands.ps1`, the shared PowerShell commands ([kenshi commands](docs/local-development.md#kenshi-commands));
-  `Switch-Engine.ps1` and `Use-ForkEngine.ps1`, local engine switching ([play every mod on the fork](docs/local-development.md#play-every-mod-on-the-fork));
-  `refcheck.sh` and `RefCheck/`, the engine-reference check ([docs/refcheck.md](docs/refcheck.md)); `StructureImport/`, the model import ([docs/structures.md](docs/structures.md)); `model-info.py` and `prepare-model.py`,
-  model checks and texture shrinking ([docs/model-prep.md](docs/model-prep.md)).
-- `Directory.Build.props` imports the engine's, so mods build with the game's settings (warnings are errors).
-- `Directory.Build.rsp` stamps the engine references as the oldest Meitou release the mods support, equal to each `gameVersion` floor: the
-  game refuses a mod referencing a newer engine stamp, and the submodule builds `1.0.0.0`
-  ([versioning](https://github.com/TheIvoryDisaster/GutenStructure/blob/beta/docs/versioning.md)). The Meitou compatibility workflow checks the
-  mods daily against new Meitou releases ([meitou compat](https://github.com/TheIvoryDisaster/GutenStructure/blob/beta/docs/meitou-compat.md)).
+```powershell
+git clone --recurse-submodules https://github.com/DYLAN216/StealthRebalanced.git
+```
+
+Open `StealthRebalanced.slnx` in Visual Studio, or build and test with the .NET 11 SDK:
+
+```powershell
+dotnet build StealthRebalanced.slnx
+dotnet test StealthRebalanced.Tests/StealthRebalanced.Tests.csproj
+```
+
+For game deployment and keeping the engine submodule current, follow [docs/play.md](docs/play.md) and [docs/local-development.md](docs/local-development.md). The official template's CI, RefCheck, beta package and release workflows remain in place.
 
 ## Branches
 
-PRs into `beta`; CI (build and tests) must pass. `beta` is promoted to `main` once tested in play, and production goes through a PR to
-`release`. Each merge into `release` tags it `<slug>-v<version>` and publishes the mod's zip (`.github/workflows/release.yml`) unless that
-tag exists; `tools\Tag-Release.ps1` is the manual fallback.
+Development changes go through pull requests into `beta`. CI must pass before merging. Promote `beta` to `main`, then `main` to `release`, only after in-game validation and when the repository owner requests a release.
 
-- A new repo gets only `beta` from the template; its first push runs `.github/workflows/branches.yml`, which creates `main` and `release`
-  from `beta` (without publishing anything). Run it by hand (Actions > Permanent branches) if a branch is ever missing.
-- New-repository branch protections and permanent beta/main/release reviews: [docs/branch-policy.md](docs/branch-policy.md). Templates copy source; GutenStructure applies settings through reconciliation.
+## Numbers
+
+This mod currently claims no task-type or dialogue-code numbers.
