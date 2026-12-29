@@ -42,12 +42,22 @@ public sealed class SuspicionModelTests
     [Fact]
     public void Detection_CrimeAttribution_AndGuardResponse_AreIndependentAxes()
     {
-        Assert.Equal(DetectionOutcome.Suspicious, DetectionOutcome.Suspicious);
-        Assert.Equal(CrimeAttribution.WitnessedButUnattributed, CrimeAttribution.WitnessedButUnattributed);
-        Assert.Equal(GuardResponse.Warning, GuardResponse.Warning);
+        var detectionStates = Enum.GetNames<DetectionOutcome>();
+        var crimeStates = Enum.GetNames<CrimeAttribution>();
+        var guardResponses = Enum.GetNames<GuardResponse>();
 
-        Assert.NotEqual(DetectionOutcome.Suspicious.ToString(), CrimeAttribution.WitnessedButUnattributed.ToString());
-        Assert.NotEqual(CrimeAttribution.AttributedToPlayer, CrimeAttribution.NoCrimeKnown);
-        Assert.NotEqual(GuardResponse.Warning, GuardResponse.Aggression);
+        Assert.Contains(nameof(DetectionOutcome.Suspicious), detectionStates);
+        Assert.Contains(nameof(DetectionOutcome.IdentifiedIntruder), detectionStates);
+        Assert.DoesNotContain("ConfirmedCrime", detectionStates);
+        Assert.DoesNotContain("Aggression", detectionStates);
+
+        Assert.Contains(nameof(CrimeAttribution.WitnessedButUnattributed), crimeStates);
+        Assert.Contains(nameof(CrimeAttribution.AttributedToPlayer), crimeStates);
+        Assert.DoesNotContain("Aggression", crimeStates);
+
+        Assert.Contains(nameof(GuardResponse.Warning), guardResponses);
+        Assert.Contains(nameof(GuardResponse.CallingForReinforcements), guardResponses);
+        Assert.Contains(nameof(GuardResponse.Aggression), guardResponses);
+        Assert.DoesNotContain("ConfirmedCrime", guardResponses);
     }
 }
