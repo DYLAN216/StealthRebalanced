@@ -2,44 +2,62 @@
 
 **Audit baseline:** 2026-12-29. **Engine submodule:** MeitouClientSandbox commit `9614fd64cf9e648db4dda4f26b1c0890e371f54f` (v0.57.0). **Manifest floor:** `>=0.56.0`.
 
-This audit records potential integration surfaces. It does not mean the mod currently registers or uses them.
+This audit separates confirmed engine contracts from features that still lack a supported hook. The source links below are pinned to the engine commit used by this repository.
 
-## Confirmed contracts relevant to the design
+## Confirmed contracts usable by the first vertical slice
 
-| API surface | Verified purpose | Important boundary |
+| API/data surface | Confirmed capability | Boundary |
 |---|---|---|
-| `IMod.Initialize(ModContext)` | Entry point for a C# code mod. | Current entry only registers localization and What's New settings. |
-| `ModContext.AddSystem` | Registers a per-world simulation system. Observer interfaces are implemented by a registered system. | No system is currently registered by this mod. |
-| `ICrimeObserver.CrimeNoted(World, in CrimeEvent)` | Observes crime and bounty state transitions, including pending, witnessed, booked, lapsed, expired and cleared states. | Not a continuous stealth or guard-perception callback. |
-| `IGoodsTakenObserver.GoodsTaken(World, in GoodsTaken)` | Observes item-take events, including some transfers vanilla does not classify as crime. | Does not prove that a guard witnessed the action. |
-| `CrimeSystem.StealRoll(World, CharacterId, CharacterId, float, int, CharacterId)` | Reuses vanilla's theft roll for a custom theft action. The chance argument is the probability the watcher misses; caught theft follows vanilla reaction, crime and Thievery XP. | Serial simulation phases only; not a generic observer and does not establish a pending crime before the roll. |
-| `CharacterCold.ContestedSneak` | Enables player characters to spot-check sneaking NPCs using NPC stealth rules. | Direction is NPC sneaking versus player observers, not player sneaking versus guards. |
-| `CharacterOrders.Sneak`, `LockSystem.Picking.Step`, `CrimeSystem.Pickpocket` | Operations available when driving custom character goals/jobs. | Not general observers for every vanilla sneak, lockpick or pickpocket attempt. |
-| `ITargetScoreFilter` | Changes target scoring and includes law-enforcer context. | Not established as the initial detection signal or complete suspicion system. |
+| `ModContext.AddSystem` | Registers an `ITickSystem` at a chosen `SystemAnchor`. A system may implement multiple observer/save interfaces. | Observers run in their documented serial phases; do not mutate world state in a read-only observer. |
+| `IModSaveData.Write/Read` | Persists a system's own byte format in the mod save sidecar under the system name. | Read occurs only when a save contains this system's entry; fresh worlds start from the constructor state. |
+| `SightSystem` / `SightCrimes` | The native sight pass can identify specific player-faction trespassers in closed/restricted towns/buildings. A trespass can set pending `CrimeCode.Trespassing`; intruder-found behavior also stores native squad memory. | This is a specific native trespass path, not a general callback for every guard perception, lighting, distance or sneak-probability calculation. |
+| `ICrimeObserver.CrimeNoted` | Reports pending, witnessed, booked, lapsed, expired and cleared crime/bounty transitions. Payload includes culprit, code, faction, witness, victim, victim faction, victim building/site and end reason/town. | Reports a crime-ledger transition after it happens. It is not a live perception sensor and does not expose every failed attempt. |
+| `IGoodsTakenObserver.GoodsTaken` | Reports a player's character taking goods by hand from another character, owned container or town machine, including units moved and whether the take was caught. | Does not cover take-all looting, NPCs' own looting or money. A take event does not prove that anyone witnessed it or that it was criminal. |
+| `ItemInstance.Mark` / `StolenMark` / `IsStolenFor` | Native item provenance records the owner faction, robbed character and squad; the game uses it for stolen-item/fence rules. | Prefer this over building a duplicate stolen-item ledger. |
+| `ItemInstance.SetTag(modId, value)` | Adds a mod-specific per-item mark beside the shared mark. It is saved, copied with the item and items with different marks do not stack. | Use only for extra Stealth Rebalanced metadata the native stolen mark cannot express. Set it from a system outside parallel phases. |
+| `world.CharacterTags` | Persists a separate string tag per mod on a character's lasting ID across loads and off-screen squad storage. | Use for extra per-character memory not already represented by native squad memory. Avoid scans of all tags per tick. |
+| `ITradePriceFilter.Price` | Reads each price request and the `TradeDeal`, including the item instance, direction, customer and shop squad; returns a price. | Pure read only. It can adjust price, not cancel/reject a sale or mutate the item. The answer must be deterministic from the world and deal. |
+| `ITradeObserver.Traded` | Reports completed trades after money and goods have moved: item record, units, paid price, buyer/seller, site, delivery and buy-back status. | It cannot veto a transaction. A refused/caught fence sale is instead visible through its crime event, not a completed sale. |
+| `IModDataPhase.EditData/EditLateData` | The code-mod entry can edit/add/remove merged FCS records before runtime systems are built. | Appropriate for static Trader, lock, shop/AI and equipment record changes; exact target records and compatibility must be audited before editing. |
 
-## Gaps that block direct implementation
+### Important native behavior discovered
 
-- A supported general callback reporting a guard's live perception/detection result for a player character has not been established.
-- The complete vanilla path from spotting a player to suspicion accumulation, investigation, law-enforcement dialogue and arrest has not been established.
-- A public observer for vanilla lockpick attempt/success/failure has not been established.
+**Trespass and intruder memory.** The sight pass runs on a character's update turns over its sensed list. `SightCrimes.React` checks player-faction intruders in specific closed-town/home conditions. For its town-trespass branch it sets a pending trespassing crime against the observer's faction, with the observer as victim, and fires the native Intruder Found reaction; the looker's squad remembers the target with the native intruder memory tag. A mod can observe the pending crime, but it does not receive the underlying sight geometry or every suspicion update.
+
+**Theft and item provenance.** The native theft system sets pending Theft/Looting crimes on defined owner/holder paths and the item carries a `StolenMark`. `GoodsTaken` is useful to track actual player-hand transfers, including transfers vanilla does not classify as crimes, but it is not proof of a witness. Native crime events supply the evidence/attribution side when the game records one.
+
+**Fences already exist.** The native `TradeSystem` checks `ItemInstance.IsStolenFor`, the item's stolen owner/squad mark and the trader's `BuysStolen` setting. A trader configured to buy stolen goods skips the ordinary fence-risk roll for goods stolen outside its own squad; goods stolen from its own squad remain subject to the check. A normal shop can catch the sale, refuse it, and set/book a Fencing crime witnessed by the shopkeeper. The system also checks faction-culture illegal goods through `BuysIllegal`. Therefore the mod should configure the native Trader data first, not replace fencing with a separate parallel economy.
+
+**Trade hooks.** Use `ITradePriceFilter` for a contextual price adjustment based on the actual item and shop/customer context. Use `ITradeObserver` for completed-sale history/analytics. Use `ICrimeObserver` to detect the native Fencing crime when a fence sale is caught. Do not expect `ITradeObserver` to report refused sales.
+
+## Remaining gaps that still block parts of runtime implementation
+
+- A general callback for every guard's live perception/suspicion of a player character, including distance, line of sight, light and cover, has not been established. The native trespass path is narrower.
+- A public observer for every vanilla lockpick attempt, progress step, success and failure has not been established. The engine exposes operations used by custom goals/jobs, but that is not the same as an observer of all vanilla attempts.
+- The exact FCS record chain that supplies each shop's `Trader.BuysStolen`, `BuysIllegal`, AI package and restock profile still needs to be mapped for the targeted factions.
+- The exact FCS records and stacking rules for clothing/armour stealth and assassination modifiers still need a complete audit.
+- The exact supported way to adjust vanilla guard routines and request reinforcements without replacing unrelated AI remains to be established.
 - A supported override for the specific sneak-detection indicator UI element has not been established.
-- Exact FCS records and stacking rules for stealth/assassination equipment have not been audited.
-- Ownership, restricted-area and commercial-security data rules need verification.
-- Persistence semantics for guard memory, witness knowledge, crime attribution and faction consequences need verification.
-- Reinforcement requests and warning-before-aggression need a verified vanilla path or a documented custom behavior design.
-
-## Design implications
-
-The nine-area specification deliberately separates three axes:
-
-1. **Detection:** whether an observer is unaware, suspicious, investigating or has identified an intruder.
-2. **Crime attribution:** whether no crime is known, a crime was witnessed but not attributed, or the crime was attributed to the player.
-3. **Guard response:** no response, warning, request for reinforcements or aggression.
-
-Do not merge these into one linear state. Crime observers report crime/bounty state changes, not live perception. Goods-taken observers report item events, not proof of witnessing or attribution. A suspicious intruder is not automatically a criminal, and detection is not automatically aggression.
 
 ## Integration rules
 
-Before enabling a runtime feature, verify its exact member and signature against the source matching the engine pin. Record the API version, registration phase, callback threading, mutation constraints, vanilla call path and a test proving the intended event fires. Observers/filters must remain read-only; queue simulation changes and apply them through the documented input phase. Do not use crime events as a substitute for guard detection.
+1. Reuse native trespass, crime, stolen marks, fence acceptance and trade handling wherever they already implement the desired rule.
+2. Use a mod-owned incident ledger only for information absent from the native crime ledger/item mark; persist it with `IModSaveData` and stable character identity where needed.
+3. Use `IModDataPhase` for static FCS balance and explicit records; use code systems only for dynamic logic that needs them.
+4. Keep observers read-only; queue gameplay mutations through documented commands/inputs.
+5. Do not turn a GoodsTaken event into a witness claim; do not turn suspicion into a crime; do not assume a post-trade observer can reject a completed sale.
+6. When a desired callback does not exist, keep that mechanic behind a research gate. Do not invent a hook or poll every NPC/item globally.
 
-When the required engine hook does not exist, stop at a documented research boundary. Do not invent a callback name, infer behavior from an unrelated observer, or claim the feature works.
+## Pinned source references
+
+- [Modding docs](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/docs/modding.md)
+- [Mod contracts and save data](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Mods/ModContracts.cs)
+- [Trespass sight reactions](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Perception/SightCrimes.cs)
+- [Crime event contracts](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Crime/CrimeObserver.cs)
+- [Goods-taken contract](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Crime/GoodsTaken.cs)
+- [Crime event payload and codes](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Crime/CrimeTypes.cs)
+- [Native stolen marks and item tags](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Items/ItemInstance.cs)
+- [Trade price filter](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Trading/TradePriceFilter.cs)
+- [Trade sale observer](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Trading/TradeSale.cs)
+- [Native fence and smuggling implementation](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Trading/TradeSystem.cs)
+- [FCS data-edit context](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Mods/ModDataContext.cs)

@@ -6,40 +6,43 @@ Las casillas se marcan solo cuando existe implementación, pruebas y validación
 
 ## Orden de trabajo: primera cadena vertical
 
-No desarrollar estas mecánicas como sistemas inconexos. La primera cadena jugable objetivo es **infiltración comercial → cerradura → robo → evidencia/atribución → guardias → escape/persistencia → fence**. El diseño de esta cadena, sus escenarios y los bloqueos están en [VERTICAL_SLICE_SHOP_INFILTRATION.md](VERTICAL_SLICE_SHOP_INFILTRATION.md).
+La primera experiencia objetivo es **infiltración comercial → cerradura → robo → evidencia/atribución → guardias → escape/persistencia → fence**. El diseño y los contratos nativos confirmados están en [VERTICAL_SLICE_SHOP_INFILTRATION.md](VERTICAL_SLICE_SHOP_INFILTRATION.md) y [API_AUDIT.md](API_AUDIT.md).
 
-### P0 — Gate técnico (bloquea runtime)
+### P0 — Auditoría restante
 
-- [ ] Auditar si Meitou expone percepción de guardias sobre personajes del jugador.
-- [ ] Auditar propiedad, zonas restringidas y autoridad local de guardias/comerciantes.
-- [ ] Verificar identidad de objetos, apilamiento, transferencias y persistencia de metadatos por instancia.
-- [ ] Verificar la relación entre eventos de toma de objetos, testigos y atribución del crimen.
-- [ ] Verificar serialización/save-load de memoria de testigos e incidentes.
-- [ ] Inspeccionar los FCS records y AI packages de tiendas, cerraduras, guardias y prendas en la versión objetivo.
+- [ ] Mapear los registros FCS que proporcionan el Trader a cada tienda/facción objetivo y cómo se establece `BuysStolen` / `BuysIllegal`.
+- [ ] Confirmar qué eventos de delito se emiten por cada fase de ganzúa vanilla, en especial los fallos.
+- [ ] Delimitar el pipeline de sospecha que excede la detección nativa de trespassing.
+- [ ] Identificar AI packages/horarios y datos de protección de guardias comerciales.
+- [ ] Identificar el widget exacto de flechas de detección.
+- [ ] Completar auditoría de multiplicadores de equipo/slots y acumulación.
 
-### P1 — Dominio puro y contratos
+**Ya confirmado y no debe reimplementarse:** ICrimeObserver, IGoodsTakenObserver, SightCrimes para casos específicos de trespassing, ItemInstance.StolenMark/IsStolenFor, ItemInstance.SetTag, CharacterTags, IModSaveData, ITradePriceFilter, ITradeObserver y el fence/smuggling nativo.
 
-- [ ] Diseñar el registro de incidente comercial como agregado de actor, ubicación, acción, testigos, evidencia, atribución, respuesta y expiración.
-- [ ] Mantener detección, atribución del delito y respuesta como ejes independientes.
-- [ ] Definir procedencia de objetos robados sin depender de nombres de objetos o flags globales.
-- [ ] Definir política de comprador por perfil/facción, conocimiento, categoría de objeto, liquidez y reposición.
-- [ ] Definir control de repetición por actor/objetivo/establecimiento/acción sin castigo ilimitado.
-- [ ] Escribir pruebas puras para los escenarios A–J del documento de la primera cadena.
+### P1 — Dominio propio y correlación
 
-### P2 — Integración y datos
+- [ ] Diseñar un ledger de incidentes solo para correlación e información no conservada por el motor.
+- [ ] Usar los eventos nativos de crimen/tomas/ventas para reconstruir la cadena sin inventar testigos.
+- [ ] Mantener IDs persistentes para actores y observadores que deban sobrevivir a save/load.
+- [ ] Definir perfiles de fences usando Trader.BuysStolen y Trader.BuysIllegal como base, sin reemplazar el sistema nativo.
+- [ ] Definir reglas puras para precio, repetición y expiración solo donde el motor no cubra el comportamiento.
+- [ ] Probar deduplicación, serialización y restauración del ledger.
 
-- [ ] Conectar únicamente los eventos/sistemas que pasen el P0.
-- [ ] Implementar perfiles de seguridad de tiendas y cerraduras en datos FCS si el code mod no es el lugar correcto.
-- [ ] Implementar la respuesta de guardias sin polling global ni alteración de facciones ajenas.
-- [ ] Implementar venta a fences y rechazo contextual de compradores legítimos.
-- [ ] Mantener procedencia y consecuencias correctas tras guardar/cargar.
+### P2 — Datos y adaptadores
 
-### P3 — Balance transversal
+- [ ] Añadir `IModDataPhase` para modificar registros FCS acotados de Trader, cerraduras, guardias y equipo.
+- [ ] Registrar el sistema de correlación con ICrimeObserver, IGoodsTakenObserver, ITradeObserver e IModSaveData.
+- [ ] Usar ITradePriceFilter solo para ajustes de precio; no como bloqueo de venta.
+- [ ] Mantener observadores read-only y aplicar cambios de gameplay por commands/inputs.
+- [ ] No implementar barridos globales de NPC o inventarios.
 
-- [ ] Balancear resistencia al noqueo por rol del NPC.
-- [ ] Balancear horarios/AI packages comerciales.
+### P3 — Balance y validación
+
+- [ ] Configurar fences por perfil/facción y mantener la detección de bienes robados de su propia squad.
+- [ ] Balancear resistencia al noqueo y rutinas de seguridad por rol.
+- [ ] Balancear cerraduras por facción, tipo y valor.
 - [ ] Auditar acumulación de bonos de sigilo/asesinato.
-- [ ] Balancear rentabilidad de botín sin destruir crafting.
+- [ ] Balancear botín, liquidez y reposición contra crafting.
 - [ ] Validar la cadena completa con UWE activado/desactivado y varios load orders.
 
 ## A. Botín robado, fences y economía clandestina

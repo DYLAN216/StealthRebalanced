@@ -88,3 +88,21 @@ La unidad de correlación será un incidente comercial con actor, establecimient
 | Venta | Procedencia, perfil del comprador, conocimiento, dinero y reposición | Aceptación/rechazo/precio sin conocimiento global mágico. |
 
 El detalle, los escenarios A–J y los gates técnicos están en [VERTICAL_SLICE_SHOP_INFILTRATION.md](VERTICAL_SLICE_SHOP_INFILTRATION.md). Los hooks de percepción guardia-jugador y procedencia persistente de objetos siguen siendo bloqueos hasta verificarlos en Meitou.
+
+
+## Capacidades nativas de Meitou confirmadas para esta cadena
+
+| Necesidad | Mecanismo que se debe reutilizar | Uso en Stealth Rebalanced |
+|---|---|---|
+| Intrusión específica | SightSystem/SightCrimes + ICrimeObserver | Detectar trespassing nativo en los casos cubiertos; no simular percepción universal. |
+| Toma de bienes | IGoodsTakenObserver | Conocer actor, propietario, site, record, units y caught; nunca inferir testigos. |
+| Estado del delito | ICrimeObserver + CrimeEvent | Observar Pending/Witnessed/Booked/Lapsed/Expired/Cleared y víctima/autoridad. |
+| Procedencia | ItemInstance.Mark / StolenMark / IsStolenFor | Reutilizar origen nativo de objetos robados. |
+| Metadata adicional | ItemInstance.SetTag y CharacterTags | Persistir solo datos específicos del mod que falten en el estado nativo. |
+| Venta | Trader.BuysStolen / BuysIllegal y TradeSystem | Configurar fences por datos FCS, sin recrear el algoritmo de aceptación. |
+| Precio | ITradePriceFilter | Ajustar el precio de forma pura; no puede rechazar una venta. |
+| Historial de venta | ITradeObserver | Registrar deals completados; para una venta rechazada usar el CrimeEvent de Fencing. |
+| Incidentes propios | IModSaveData | Guardar correlación/memoria que el juego no persista ya. |
+| Balance FCS | IModDataPhase | Cambiar perfiles de Trader, cerraduras, guardias y equipo de forma declarativa. |
+
+Detalle de firmas y límites: [API_AUDIT.md](API_AUDIT.md). Fuente: [engine pinned commit](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/tree/9614fd64cf9e648db4dda4f26b1c0890e371f54f).

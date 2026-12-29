@@ -77,3 +77,18 @@ El desglose, los valores observados y las limitaciones están en [docs/REFERENCE
 La primera cadena objetivo es infiltración comercial → cerradura → robo → testigos/atribución → respuesta de guardias → escape/persistencia → venta en fence. El trabajo se dividirá en gates: (0) auditoría de APIs/FCS/identidad de objetos/save-load, (1) dominio puro y pruebas, (2) adaptadores Meitou, (3) datos/balance, (4) escenarios completos in-game.
 
 El registro de incidente correlaciona hechos de una misma acción/localización, pero mantiene independientes detección, atribución y respuesta. La procedencia del objeto y el conocimiento del comprador son conceptos distintos: un comerciante no obtiene conocimiento global por arte de magia. El backlog prioriza P0 (viabilidad técnica) antes de conectar runtime. Ver [docs/VERTICAL_SLICE_SHOP_INFILTRATION.md](docs/VERTICAL_SLICE_SHOP_INFILTRATION.md).
+
+
+## Actualización de auditoría Meitou — cadena comercial
+
+La inspección del código fuente fijado a v0.57.0 encontró contratos nativos que cambian la estrategia técnica:
+
+- SightCrimes ya identifica determinadas intrusiones de personajes de la facción del jugador en towns/buildings cerrados, establece trespassing en los casos correspondientes y registra memoria de intruso en la squad del observador. No es un callback general de percepción o sospecha.
+- ICrimeObserver reporta las transiciones del ledger criminal, incluida la evidencia de witness/booking y datos de víctima/facción/site.
+- IGoodsTakenObserver reporta tomas manuales de bienes por personajes del jugador, unidades y si el take fue caught; también cubre transferencias no criminales y no demuestra testigos.
+- ItemInstance.StolenMark/IsStolenFor ya persisten la procedencia nativa. ItemInstance.SetTag permite metadata persistente por mod; CharacterTags persiste etiquetas por LastingId.
+- Trader.BuysStolen/BuysIllegal y TradeSystem ya implementan fencing/smuggling. No se debe duplicar esa lógica; configurar perfiles FCS.
+- ITradePriceFilter puede cambiar el precio con un cálculo puro, pero no rechazar una venta. ITradeObserver solo ve ventas completadas; una venta caught se observa por CrimeCode.Fencing.
+- IModSaveData permite guardar incidentes propios en el sidecar del mod; IModDataPhase permite editar registros FCS antes de construir el mundo.
+
+Ver [docs/API_AUDIT.md](docs/API_AUDIT.md) y [docs/VERTICAL_SLICE_SHOP_INFILTRATION.md](docs/VERTICAL_SLICE_SHOP_INFILTRATION.md). La siguiente auditoría debe identificar registros FCS concretos para los fences/guardias/cerraduras, no inventar adaptadores nuevos.
