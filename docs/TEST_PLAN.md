@@ -1,34 +1,95 @@
-# Test plan
+# Plan de pruebas y criterios de aceptación
 
-## Automated tests in this repository
+La especificación de [DESIGN_SPEC.md](DESIGN_SPEC.md) define el resultado deseado. Este plan define qué debe demostrarse antes de considerar cada área terminada.
 
-- Verify that `meitou.json` names the assembly entry, stable mod ID, API version and game-version floor.
-- Verify that the first What's New entry matches the manifest version and schema.
-- Verify that the pure suspicion calculation clamps finite inputs, is deterministic, and responds monotonically to stealth, cover and distance inputs.
-- Verify that the Workshop description stays within the template's VDF constraints.
-- Verify that no task-type or dialogue-code numbers are listed without an assigned block.
+## Pruebas automatizadas actuales
 
-## Future integration tests
+- El manifiesto identifica la clase de entrada, ID, API y versión mínima.
+- La primera entrada de novedades coincide con la versión del manifiesto.
+- El modelo puro de sospecha limita sus resultados, es determinista y responde de forma monotónica a habilidad, cobertura y distancia.
+- La descripción del Workshop cumple las restricciones VDF del template.
+- No se reclaman números de task types o dialogue codes sin bloque asignado.
+- Los tipos conceptuales separan detección, atribución del delito y respuesta del guardia.
 
-- Register a world system once through `ModContext.AddSystem`.
-- Confirm event semantics for `IGoodsTakenObserver` and `ICrimeObserver`, including overlap and de-duplication.
-- Ensure suspicion does not mark a crime without a verified crime-related event.
-- Verify custom theft uses `CrimeSystem.StealRoll` only in allowed serial phases.
-- Keep observers read-only and enqueue state changes for the documented input phase.
-- Prove deterministic and save/load-safe state handling before persisting suspicion.
+## Criterios de aceptación por área
 
-## In-game scenarios before release
+### 1. Detección y visibilidad
 
-1. Compare daylight, darkness, open ground and cover at the same guard distance.
-2. Repeat with low/high stealth, armour weight, encumbrance and injuries.
-3. Enter shops while sneaking; compare owned, public and restricted areas.
-4. Test theft with zero, one and multiple potential witnesses.
-5. Distinguish item transfer, failed theft, witnessed theft and booked crime.
-6. Test pickpocket and lockpicking against sleeping, alert and incapacitated targets.
-7. Test knockout/assassination against targets with different awareness and armour.
-8. Test neutral, allied and hostile factions; guards must not attack unrelated NPCs.
-9. Save/load during investigation and after confirmed crime; ensure state does not leak across targets.
-10. Test with UWE disabled and enabled without adding a UWE dependency.
-11. Verify identical behavior with the same mod files and load order in multiplayer.
+- Comparar la misma situación con distinta distancia, iluminación, oscuridad y cobertura.
+- Comparar de pie, agachado, quieto y en movimiento.
+- Verificar que los obstáculos reducen visibilidad sin garantizar invisibilidad absoluta.
+- Comprobar que la habilidad experta mejora opciones sin hacer imposible la detección.
 
-No gameplay feature is releasable until CI, RefCheck, package validation and its relevant in-game scenarios pass.
+### 2. Infiltración en ciudades y edificios
+
+- Comparar áreas públicas, restringidas, comerciales, residenciales e importantes.
+- Comprobar que entrar furtivamente no vuelve automáticamente seguro un comercio.
+- Verificar que la seguridad sea proporcional al tipo/valor del edificio.
+- Comprobar que permanecer en una zona restringida pueda generar investigación y consecuencias.
+
+### 3. Robo y hurto
+
+- Comparar robo delante de cero, uno o varios observadores.
+- Comparar inventarios, contenedores protegidos y objetos de distinto valor.
+- Confirmar qué evento representa un objeto tomado y qué evento representa un delito.
+- Verificar penalización de intentos fallidos y límites de repetición en un establecimiento.
+- Verificar actor, víctima, testigos y atribución sin falsos positivos.
+
+### 4. Asesinato y noqueos
+
+- Comparar objetivos comunes, importantes, comerciantes y guardias.
+- Comparar habilidad, awareness, protección y equipo del atacante/objetivo.
+- Verificar reacción ante intento fallido y límites de repetición sobre el mismo objetivo.
+- Confirmar que el fallo no produce consecuencias globales sin testigo ni atribución.
+
+### 5. Cerraduras e infiltración
+
+- Comparar cerraduras simples, contenedores valiosos, jaulas, celdas y ruinas.
+- Comparar personajes con diferente habilidad y equipamiento.
+- Confirmar variabilidad controlada y que los intentos no sean idénticos en todos los casos.
+- Verificar que un personaje de bajo nivel no pueda resolver todo solo por equipamiento.
+
+### 6. Comportamiento de los guardias
+
+- Comprobar secuencia de sospecha, investigación, advertencia y posible agresión.
+- Verificar que puedan solicitar refuerzos solo cuando la autoridad/contexto lo permita.
+- Verificar que guardias comerciales atiendan a intrusos en su establecimiento.
+- Comprobar que no persigan NPC aleatorios ni ataquen a facciones no implicadas.
+- Probar facciones neutrales, aliadas y hostiles.
+
+### 7. Equipamiento y progresión
+
+- Auditar objetos que añaden bonos de sigilo o asesinato.
+- Probar acumulación de ropa, armadura y otros modificadores.
+- Confirmar que los objetos especializados sigan siendo útiles.
+- Confirmar que el equipo complemente, pero no reemplace, la habilidad.
+
+### 8. Interfaz e información de detección
+
+- Confirmar que desaparece el indicador/flecha explícita seleccionada.
+- Confirmar que el nuevo indicador sea discreto.
+- Confirmar que no cambian probabilidades, eventos, detección real ni reacciones.
+- Confirmar que el resto de la interfaz permanece intacto.
+
+### 9. Consecuencias y persistencia
+
+- Comprobar que entrar/salir de edificios no borra sospecha activa por sí solo.
+- Comprobar memoria temporal del intruso y expiración razonable.
+- Diferenciar crimen presenciado, crimen atribuido y delito sin atribución al jugador.
+- Verificar persistencia tras guardar/cargar.
+- Comprobar consecuencias de intentos fallidos de asesinato según testigo, objetivo y facción.
+- Comprobar que pagar recompensa o escapar no elimine consecuencias que deben persistir.
+
+## Pruebas transversales
+
+- Ningún delito se genera únicamente por sospecha.
+- Ninguna agresión se inicia únicamente por proximidad o entrada en una zona sin regla de autoridad.
+- Los cambios de interfaz no alteran la simulación.
+- No se persiguen NPC aleatorios ni se provocan conflictos entre facciones ajenas.
+- La misma situación es reproducible con iguales condiciones y estado guardado.
+- Probar con UWE desactivado y activado; Stealth Rebalanced no debe depender de él.
+- Probar guardado/carga y, cuando haya soporte, multijugador.
+
+## Condición de release
+
+Una mecánica no se considera terminada por compilar. Requiere pruebas automatizadas, RefCheck, validación de paquete y escenarios in-game de su área. Las áreas sin una API o ruta FCS verificada deben permanecer marcadas como investigación, no simularse con callbacks inventados.

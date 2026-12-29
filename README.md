@@ -1,41 +1,60 @@
 # Stealth Rebalanced
 
-An independent stealth, infiltration and criminal-systems rebalance for Kenshi on MeitouClient.
+Una revisión integral e independiente del sigilo, la infiltración y los sistemas criminales de Kenshi sobre MeitouClient.
 
-The project does not depend on UWE. UWE and other Workshop mods are design references only; no third-party assets or records are bundled.
+El principio central es que un personaje experto en sigilo debe seguir siendo poderoso, pero nunca omnipotente. El objetivo no es subir todas las dificultades sin criterio: es eliminar ventajas acumulables, intentos gratuitos y exploits que permiten robar, asesinar o infiltrarse sin consecuencias.
 
-## Current state
+El proyecto no depende de UWE ni de otros mods. UWE, Realistic Thieving, Sneaking is Sus y No Sneak Detection Arrows son referencias de diseño, no dependencias ni fuentes de assets copiados.
 
-This repository is an early technical prototype, not a finished gameplay mod.
+## Especificación aprobada
 
-- The Meitou entry point loads the mod's translations and the standard What's New settings.
-- `SuspicionModel` is a deterministic, engine-independent calculation intended for future guard-suspicion work. Its coefficients are provisional and it is not called by the game.
-- `DetectionOutcome` is a design vocabulary for separating suspicion, investigation, identification and confirmed crime. It is not wired to the simulation.
-- No runtime world system or gameplay observer is registered yet. The current build does not rebalance guard detection, theft, pickpocketing, lockpicking, assassination or equipment.
+El alcance funcional queda organizado en nueve áreas:
 
-See [the API audit](docs/API_AUDIT.md), [mechanics matrix](docs/MECHANICS_MATRIX.md) and [test plan](docs/TEST_PLAN.md) for implementation boundaries.
+1. Detección y visibilidad.
+2. Infiltración en ciudades y edificios.
+3. Robo y hurto.
+4. Asesinato y noqueos.
+5. Cerraduras e infiltración.
+6. Comportamiento de los guardias.
+7. Equipamiento y progresión.
+8. Interfaz e información de detección.
+9. Consecuencias y persistencia.
 
-## Development
+La especificación completa y sus reglas de equilibrio están en [docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md). La matriz de implementación está en [docs/MECHANICS_MATRIX.md](docs/MECHANICS_MATRIX.md).
 
-Clone with submodules:
+## Estado técnico actual
+
+Este repositorio todavía es un prototipo técnico, no una revisión jugable completa.
+
+- El punto de entrada registra las traducciones y la ventana estándar de novedades.
+- `SuspicionModel` es un cálculo determinista aislado, todavía provisional y no conectado a la simulación.
+- Los tipos `DetectionOutcome`, `CrimeAttribution` y `GuardResponse` representan conceptos separados para evitar confundir sospecha, delito y agresión.
+- No hay todavía un sistema de mundo registrado que cambie la detección, el robo, las cerraduras, los noqueos o las relaciones entre facciones.
+- Las limitaciones de integración conocidas están documentadas en [docs/API_AUDIT.md](docs/API_AUDIT.md).
+
+La lista de tareas y criterios de aceptación está en [docs/TEST_PLAN.md](docs/TEST_PLAN.md). No se debe describir una mecánica como implementada hasta que tenga integración comprobada, CI aprobada y pruebas dentro del juego.
+
+## Desarrollo
+
+Clonar con submódulos:
 
 ```powershell
 git clone --recurse-submodules https://github.com/DYLAN216/StealthRebalanced.git
 ```
 
-Open `StealthRebalanced.slnx` in Visual Studio, or build and test with the .NET 11 SDK:
+Abrir `StealthRebalanced.slnx` en Visual Studio o compilar y probar con .NET 11:
 
 ```powershell
 dotnet build StealthRebalanced.slnx
 dotnet test StealthRebalanced.Tests/StealthRebalanced.Tests.csproj
 ```
 
-For game deployment and keeping the engine submodule current, follow [docs/play.md](docs/play.md) and [docs/local-development.md](docs/local-development.md). The official template's CI, RefCheck, beta package and release workflows remain in place.
+Para despliegue y actualización del submódulo del engine, seguir [docs/play.md](docs/play.md) y [docs/local-development.md](docs/local-development.md). Se conservan los workflows oficiales del template para CI, RefCheck, paquetes beta y releases.
 
-## Branches
+## Ramas
 
-Development changes go through pull requests into `beta`. CI must pass before merging. Promote `beta` to `main`, then `main` to `release`, only after in-game validation and when the repository owner requests a release.
+Los cambios se trabajan en ramas propias y se integran mediante PR hacia `beta`. La promoción a `main` y luego a `release` requiere validación dentro del juego y autorización del responsable del repositorio.
 
 ## Numbers
 
-This mod currently claims no task-type or dialogue-code numbers.
+Este mod no reclama actualmente números de task types ni dialogue codes.

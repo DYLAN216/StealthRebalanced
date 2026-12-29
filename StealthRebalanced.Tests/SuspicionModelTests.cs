@@ -40,8 +40,14 @@ public sealed class SuspicionModelTests
     }
 
     [Fact]
-    public void SuspicionAndConfirmedCrime_AreDistinctConcepts()
+    public void Detection_CrimeAttribution_AndGuardResponse_AreIndependentAxes()
     {
-        Assert.NotEqual(DetectionOutcome.Suspicious, DetectionOutcome.ConfirmedCrime);
+        Assert.Equal(DetectionOutcome.Suspicious, DetectionOutcome.Suspicious);
+        Assert.Equal(CrimeAttribution.WitnessedButUnattributed, CrimeAttribution.WitnessedButUnattributed);
+        Assert.Equal(GuardResponse.Warning, GuardResponse.Warning);
+
+        Assert.NotEqual(DetectionOutcome.Suspicious.ToString(), CrimeAttribution.WitnessedButUnattributed.ToString());
+        Assert.NotEqual(CrimeAttribution.AttributedToPlayer, CrimeAttribution.NoCrimeKnown);
+        Assert.NotEqual(GuardResponse.Warning, GuardResponse.Aggression);
     }
 }

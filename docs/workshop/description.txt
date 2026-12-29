@@ -1,18 +1,25 @@
 [h1]Stealth Rebalanced[/h1]
 
-An independent stealth and infiltration rebalance for Kenshi, built for MeitouClient.
-
-[h2]Development status[/h2]
-
-This project is in an early research and prototyping stage. The current build does not change gameplay or alter guard detection, theft, lockpicking, assassination, or equipment balance.
+An independent, comprehensive stealth and infiltration rebalance for Kenshi, built for MeitouClient.
 
 [h2]Design goals[/h2]
 [list]
-[*]Make stealth detection contextual rather than binary.
-[*]Separate suspicion and investigation from confirmed criminal actions.
-[*]Rebalance theft, pickpocketing, lockpicking, and assassination without breaking faction attribution.
-[*]Keep the mod independent of UWE and other gameplay overhauls.
+[*]Make stealth powerful for specialists without making characters untouchable.
+[*]Rebalance detection, visibility, cities, buildings and restricted areas.
+[*]Make theft, failed attempts, assassination and lockpicking carry coherent risks.
+[*]Improve guard suspicion, warnings, investigations and responses without causing unrelated faction conflicts.
+[*]Reduce excessive equipment bonuses while keeping specialized gear useful.
+[*]Make detection indicators less explicit without changing the underlying detection mechanics.
+[*]Preserve consequences, witnesses and attribution over a reasonable period.
 [/list]
+
+[h2]Development status[/h2]
+
+This project is in an early research and prototyping stage. The current build does not yet implement these gameplay changes. API hooks, game data and in-game behavior are being audited before each feature is enabled.
+
+[h2]Independence[/h2]
+
+UWE, Realistic Thieving, Sneaking is Sus and No Sneak Detection Arrows are design references only. This mod does not require them.
 
 [h2]Install[/h2]
 Subscribe, then enable the mod in the MeitouClient launcher.
