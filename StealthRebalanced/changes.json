@@ -4,6 +4,7 @@
     "lines": [
       "Applies guarded FCS trader-profile tuning to selected Thieves Guild templates.",
       "Stops two selected ordinary adventurer bars from buying stolen goods.",
+      "Records native crime, goods-taken and completed-trade events for the integrated shop-infiltration workflow.",
       "Uses Meitou's native fence and stolen-item rules; missing or incompatible optional records are skipped."
     ]
   },
