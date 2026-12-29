@@ -21,12 +21,12 @@ La primera experiencia objetivo es **infiltración comercial → cerradura → r
 
 ### P1 — Dominio propio y correlación
 
-- [ ] Diseñar un ledger de incidentes solo para correlación e información no conservada por el motor.
-- [ ] Usar los eventos nativos de crimen/tomas/ventas para reconstruir la cadena sin inventar testigos.
-- [ ] Mantener IDs persistentes para actores y observadores que deban sobrevivir a save/load.
+- [x] Añadir una bitácora acotada de eventos nativos para correlación futura, sin duplicar el ledger de delitos ni la procedencia de objetos.
+- [x] Registrar los eventos nativos de crimen/tomas/ventas sin inferir testigos; enlazar objetos individuales sigue pendiente porque los eventos no comparten un ID de instancia.
+- [x] Promover referencias de personajes a LastingIds en la fase serial Schedule; los CharacterIds transitorios no se reutilizan tras cargar.
 - [ ] Definir perfiles de fences usando Trader.BuysStolen y Trader.BuysIllegal como base, sin reemplazar el sistema nativo.
 - [ ] Definir reglas puras para precio, repetición y expiración solo donde el motor no cubra el comportamiento.
-- [ ] Probar deduplicación, serialización y restauración del ledger.
+- [x] Probar serialización/restauración, formato desconocido y límite de 256 eventos; deduplicación semántica de incidentes sigue pendiente.
 
 ### P2 — Datos y adaptadores
 

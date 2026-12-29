@@ -116,3 +116,12 @@ Se añadió `ShopTradeDataPhase`, invocada por `ModEntry : IMod, IModDataPhase`.
 - Los registros opcionales/missing o con tipo/rol diferente se omiten sin crear dependencias.
 
 Se sube versión del manifiesto a 0.1.1 y se actualiza la descripción/What's New. El resto de las mecánicas de la cadena sigue pendiente.
+
+
+## Registro de eventos nativos — primer sistema runtime
+
+Se añadió `ShopIncidentSystem` después de `StandardParts.Trade`, escuchando `ICrimeObserver`, `IGoodsTakenObserver` e `ITradeObserver`. Su `ShopIncidentJournal` limita la bitácora a 256 eventos, la guarda por `IModSaveData` y añade sus campos persistentes al state hash.
+
+Los callbacks únicamente guardan los datos entregados por Meitou. Como `CharacterId` es local al mundo, las referencias se promueven a `LastingId` en `ITickSystem.Schedule`, no dentro del observer; durante la carga se descartan los IDs transitorios y se retienen los LastingIds.
+
+El registro es evidencia de la secuencia de eventos, no una correlación exacta de item instances: los contratos de GoodsTaken y TradeSale exponen record/units pero no un ID de instancia común. No se infiere que el artículo vendido sea el mismo artículo robado. CI de esta incorporación y pruebas dentro del juego están pendientes.

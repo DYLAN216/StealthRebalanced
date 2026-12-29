@@ -7,7 +7,8 @@ using StealthRebalanced.Incidents;
 namespace StealthRebalanced;
 
 /// <summary>
-/// Observes the native crime, goods-taken and trade streams. This system records evidence only; it never mutates the world from an observer callback.
+/// Observes native crime, goods-taken and trade notifications. Stable character IDs are assigned later in the serial Schedule phase;
+/// observer callbacks only append their own event facts and never mutate game state.
 /// </summary>
 internal sealed class ShopIncidentSystem :
     ICrimeObserver,
@@ -23,6 +24,9 @@ internal sealed class ShopIncidentSystem :
     public void GoodsTaken(World world, in GoodsTaken take) => _journal.RecordGoodsTaken(take);
 
     public void Traded(World world, in TradeSale sale) => _journal.RecordTrade(sale);
+
+    /// <summary>Assign lasting IDs outside observer callbacks, where LastingIds.GetOrGive is allowed.</summary>
+    public void Schedule(World world) => _journal.ResolveLastingIds(world);
 
     public void Write(Stream stream) => _journal.Write(stream);
 

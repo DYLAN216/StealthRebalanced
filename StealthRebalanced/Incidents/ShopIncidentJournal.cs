@@ -14,7 +14,7 @@ public enum ShopIncidentKind : byte
 }
 
 /// <summary>
-/// A bounded correlation record. It deliberately stores native event facts, not inferred witnesses or a duplicate crime/provenance ledger.
+/// A bounded snapshot of native event facts. CharacterId values are transient; lasting IDs are filled in by the system's next serial Schedule phase.
 /// </summary>
 public readonly record struct ShopIncidentRecord(
     long Tick,
@@ -37,7 +37,13 @@ public readonly record struct ShopIncidentRecord(
     bool Buyback,
     string Record,
     string Site,
-    string Detail);
+    string Detail,
+    LastingId ActorLastingId = default,
+    LastingId WitnessLastingId = default,
+    LastingId OtherLastingId = default,
+    bool ActorIdentityPending = false,
+    bool WitnessIdentityPending = false,
+    bool OtherIdentityPending = false);
 
 /// <summary>
 /// Keeps only the latest native crime, goods-taken and trade notifications for the integrated shop-infiltration flow.
@@ -66,8 +72,34 @@ public sealed class ShopIncidentJournal
         {
             Record = Limit(record.Record),
             Site = Limit(record.Site),
-            Detail = Limit(record.Detail)
+            Detail = Limit(record.Detail),
+            ActorIdentityPending = !record.Actor.IsNone && record.ActorLastingId.IsNone,
+            WitnessIdentityPending = !record.Witness.IsNone && record.WitnessLastingId.IsNone,
+            OtherIdentityPending = !record.Other.IsNone && record.OtherLastingId.IsNone
         });
+    }
+
+    /// <summary>
+    /// Gives stable IDs to referenced characters in a serial system phase, never from inside an observer callback.
+    /// </summary>
+    public void ResolveLastingIds(World world)
+    {
+        for (int i = 0; i < _records.Count; i++)
+        {
+            var record = _records[i];
+            if (!record.ActorIdentityPending && !record.WitnessIdentityPending && !record.OtherIdentityPending)
+                continue;
+
+            _records[i] = record with
+            {
+                ActorLastingId = record.ActorIdentityPending ? world.LastingIds.GetOrGive(record.Actor) : record.ActorLastingId,
+                WitnessLastingId = record.WitnessIdentityPending ? world.LastingIds.GetOrGive(record.Witness) : record.WitnessLastingId,
+                OtherLastingId = record.OtherIdentityPending ? world.LastingIds.GetOrGive(record.Other) : record.OtherLastingId,
+                ActorIdentityPending = false,
+                WitnessIdentityPending = false,
+                OtherIdentityPending = false
+            };
+        }
     }
 
     public void RecordCrime(in CrimeEvent crime) => Append(new ShopIncidentRecord(
@@ -90,7 +122,7 @@ public sealed class ShopIncidentJournal
         Delivered: false,
         Buyback: false,
         Record: "",
-        Site: crime.EndTown.ToString(),
+        Site: "",
         Detail: crime.VictimHolder ?? ""));
 
     public void RecordGoodsTaken(in GoodsTaken take) => Append(new ShopIncidentRecord(
@@ -181,9 +213,9 @@ public sealed class ShopIncidentJournal
         {
             AddLong(ref hasher, record.Tick);
             hasher.Add((int)record.Kind);
-            AddCharacter(ref hasher, record.Actor);
-            AddCharacter(ref hasher, record.Witness);
-            AddCharacter(ref hasher, record.Other);
+            hasher.Add(record.ActorLastingId.Value);
+            hasher.Add(record.WitnessLastingId.Value);
+            hasher.Add(record.OtherLastingId.Value);
             hasher.Add(record.Faction);
             hasher.Add(record.OtherFaction);
             hasher.Add(record.ActorSquad);
@@ -207,9 +239,9 @@ public sealed class ShopIncidentJournal
     {
         writer.Write(record.Tick);
         writer.Write((byte)record.Kind);
-        WriteCharacter(writer, record.Actor);
-        WriteCharacter(writer, record.Witness);
-        WriteCharacter(writer, record.Other);
+        writer.Write(record.ActorLastingId.Value);
+        writer.Write(record.WitnessLastingId.Value);
+        writer.Write(record.OtherLastingId.Value);
         writer.Write(record.Faction);
         writer.Write(record.OtherFaction);
         writer.Write(record.ActorSquad);
@@ -235,9 +267,9 @@ public sealed class ShopIncidentJournal
         if (!Enum.IsDefined(kind))
             throw new InvalidDataException($"Stealth Rebalanced incident kind {(byte)kind} is invalid.");
 
-        var actor = ReadCharacter(reader);
-        var witness = ReadCharacter(reader);
-        var other = ReadCharacter(reader);
+        var actorLasting = new LastingId(reader.ReadUInt64());
+        var witnessLasting = new LastingId(reader.ReadUInt64());
+        var otherLasting = new LastingId(reader.ReadUInt64());
         int faction = reader.ReadInt32();
         int otherFaction = reader.ReadInt32();
         int actorSquad = reader.ReadInt32();
@@ -255,10 +287,12 @@ public sealed class ShopIncidentJournal
         string site = ReadText(reader);
         string detail = ReadText(reader);
 
+        // CharacterId is world-local and must never be treated as a reference after a load.
         return new ShopIncidentRecord(
-            tick, kind, actor, witness, other, faction, otherFaction, actorSquad, otherSquad,
-            actionCode, stage, extraCode, amount, units, price, caught, delivered, buyback,
-            record, site, detail);
+            tick, kind, CharacterId.None, CharacterId.None, CharacterId.None,
+            faction, otherFaction, actorSquad, otherSquad, actionCode, stage, extraCode,
+            amount, units, price, caught, delivered, buyback, record, site, detail,
+            actorLasting, witnessLasting, otherLasting);
     }
 
     private static string ReadText(BinaryReader reader)
@@ -273,21 +307,6 @@ public sealed class ShopIncidentJournal
     {
         if (string.IsNullOrEmpty(value)) return "";
         return value.Length <= MaxTextLength ? value : value[..MaxTextLength];
-    }
-
-    private static void WriteCharacter(BinaryWriter writer, CharacterId id)
-    {
-        writer.Write(id.Slot);
-        writer.Write(id.Generation);
-    }
-
-    private static CharacterId ReadCharacter(BinaryReader reader) =>
-        new(reader.ReadInt32(), reader.ReadInt32());
-
-    private static void AddCharacter(ref StateHasher hasher, CharacterId id)
-    {
-        hasher.Add(id.Slot);
-        hasher.Add(id.Generation);
     }
 
     private static void AddLong(ref StateHasher hasher, long value)

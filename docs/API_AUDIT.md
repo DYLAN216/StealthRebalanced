@@ -61,3 +61,17 @@ This audit separates confirmed engine contracts from features that still lack a 
 - [Trade sale observer](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Trading/TradeSale.cs)
 - [Native fence and smuggling implementation](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Trading/TradeSystem.cs)
 - [FCS data-edit context](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/blob/9614fd64cf9e648db4dda4f26b1c0890e371f54f/src/Meitou.Simulation/Mods/ModDataContext.cs)
+
+
+## Primera integración runtime implementada: ShopIncidentSystem
+
+La rama `setup/stealth-rebalanced` registra `ShopIncidentSystem` mediante `ModContext.AddSystem("ShopIncidents", ..., SystemAnchor.AfterPart(StandardParts.Trade))`. El sistema implementa `ICrimeObserver`, `IGoodsTakenObserver`, `ITradeObserver`, `IModSaveData` e `IStateHashed`.
+
+- Los callbacks solo agregan una instantánea de los datos nativos recibidos. No cambian personajes, inventarios, crímenes ni comercio.
+- Mantiene un anillo de los últimos 256 eventos (crimen, toma de bienes o trato completado) y limita los campos de texto.
+- La instantánea registra autor, testigo cuando el motor lo informa, otro personaje, facciones, squads, código/etapa, objeto, unidades, precio, localización de comercio y flags caught/delivered/buyback.
+- Los `CharacterId` son IDs locales de un mundo. No se usan tras cargar. `Schedule` promueve referencias disponibles a `LastingId` usando `world.LastingIds.GetOrGive` fuera de los observer callbacks, en una fase serial permitida. El sidecar guarda los LastingIds; los CharacterIds transitorios se descartan al leer.
+- El registro es una **bitácora acotada de eventos**, no una correlación probada de una instancia de objeto: `GoodsTaken` y `TradeSale` exponen record/units pero no un ID común de instancia. No se debe afirmar que un objeto específico robado es el que luego se vendió solo por coincidir su record.
+- La bitácora no crea testigos ni delitos; el motor sigue siendo la autoridad para procedencia y fencing.
+
+El formato de sidecar tiene versión propia, se incluye en el state hash y cuenta con pruebas de round-trip, capacidad máxima y rechazo de versiones desconocidas.

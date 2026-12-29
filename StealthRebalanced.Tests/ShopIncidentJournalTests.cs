@@ -7,14 +7,14 @@ namespace StealthRebalanced.Tests;
 public sealed class ShopIncidentJournalTests
 {
     [Fact]
-    public void SaveData_RoundTripsNativeIncidentFacts()
+    public void SaveData_RoundTripsNativeIncidentFactsAndLastingIds()
     {
         var expected = new ShopIncidentRecord(
             Tick: 1234,
             Kind: ShopIncidentKind.TradeSale,
-            Actor: new CharacterId(3, 7),
+            Actor: CharacterId.None,
             Witness: CharacterId.None,
-            Other: new CharacterId(8, 2),
+            Other: CharacterId.None,
             Faction: 5,
             OtherFaction: 9,
             ActorSquad: 12,
@@ -30,7 +30,10 @@ public sealed class ShopIncidentJournalTests
             Buyback: false,
             Record: "meitou.sword",
             Site: "shop.counter",
-            Detail: "");
+            Detail: "",
+            ActorLastingId: new LastingId(0x123400000001),
+            WitnessLastingId: LastingId.None,
+            OtherLastingId: new LastingId(0x123400000002));
 
         var source = new ShopIncidentJournal();
         source.Append(expected);

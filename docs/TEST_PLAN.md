@@ -120,3 +120,11 @@ Una mecánica no se considera terminada por compilar. Requiere pruebas automatiz
 - Comparar personajes con baja/alta habilidad de lockpicking.
 - Auditar acumulación de bonos de sigilo y asesinato de prendas y comprobar que el experto siga siendo vulnerable.
 - Confirmar que abrir una cerradura no duplique eventos de delito ni mensajes de infracción.
+
+
+## Pruebas automatizadas de la bitácora nativa
+
+- Round-trip del sidecar con LastingIds persistentes.
+- La bitácora conserva solo los últimos 256 eventos.
+- Rechazo explícito de versiones de formato desconocidas.
+- Los eventos guardados no dependen de CharacterIds del mundo anterior; esos IDs se descartan al leer.
