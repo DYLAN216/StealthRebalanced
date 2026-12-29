@@ -1,6 +1,6 @@
 # Meitou API audit
 
-**Audit baseline:** 2026-12-29. **Engine submodule:** MeitouClientSandbox commit `9614fd64cf9e648db4dda4f26b1c0890e371f54f` (v0.57.0). **Manifest floor:** `>=0.56.0`.
+**Audit baseline:** 2026-12-29. **Data phase availability:** introduced in the engine on 2026-11-18 and included in Meitou 0.56.0 (released 2026-12-28); therefore the manifest floor `>=0.56.0` covers it. **Engine submodule:** MeitouClientSandbox commit `9614fd64cf9e648db4dda4f26b1c0890e371f54f` (v0.57.0). **Manifest floor:** `>=0.56.0`.
 
 This audit separates confirmed engine contracts from features that still lack a supported hook. The source links below are pinned to the engine commit used by this repository.
 

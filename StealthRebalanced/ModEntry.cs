@@ -5,12 +5,14 @@ using Meitou.Modding;
 namespace StealthRebalanced;
 
 /// <summary>
-/// The mod entry named by "entry" in meitou.json. It currently registers localization and the standard What's New settings only.
+/// The mod entry named by "entry" in meitou.json. The data phase applies guarded FCS shop-profile overrides before world systems are built.
 /// </summary>
-public sealed class ModEntry : IMod
+public sealed class ModEntry : IMod, IModDataPhase
 {
-    /// <summary>The stable ID declared in meitou.json.</summary>
     public const string Id = "stealth.rebalanced";
+
+    /// <summary>Applies static shop-template changes once merged game data is available.</summary>
+    public void EditData(ModDataContext context) => ShopTradeDataPhase.Edit(context);
 
     public void Initialize(ModContext context)
     {

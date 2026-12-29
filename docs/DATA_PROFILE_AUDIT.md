@@ -128,3 +128,28 @@ Además:
 - [Realistic Thieving Workshop](https://steamcommunity.com/workshop/filedetails/?id=2367542476)
 
 Los String IDs de las tablas son los observados en los ZIP aportados; son evidencia del snapshot, no una lista de registros que debamos editar automáticamente.
+
+
+## 6. Primera implementación de Stealth Rebalanced
+
+La rama de desarrollo añade `IModDataPhase.EditData` con seis targets basados en los StringIds exactos del ZIP de Realistic Trading:
+
+| StringId | Política inicial |
+|---|---|
+| `14494-rebirth.mod` — Thief Group | `vendors fill total amount = 6`, reposición cada 72 horas; `vendor money = 30000` solo si el template es una tienda de edificio. |
+| `51709-rebirth.mod` — Thieves Guild | Reposición cada 100 horas; `vendor money = 20000` solo para tienda de edificio. |
+| `51794-rebirth.mod` — Thieves Guild smuggler | Reposición cada 72 horas; `vendor money = 30000` solo para tienda de edificio. |
+| `51814-rebirth.mod` — Thieves Guild human | Reposición cada 100 horas; `vendor money = 50000` solo para tienda de edificio. |
+| `44856-rebirth.mod` — Adventurer Waystation Bar | Reposición cada 72 horas; `buys stolen = false`; dinero de edificio 1000 si aplica. |
+| `95581-__Mourn.mod` — Adventurer Lagoon Bar (opcional) | `buys stolen = false`; dinero de edificio 1000 si aplica; se omite si el registro/mod opcional no está cargado. |
+
+### Guardas de seguridad
+
+- Solo modifica un registro si existe, es `SQUAD_TEMPLATE`, tiene `is trader = true` y contiene al menos una referencia `vendors`.
+- Usa `StringId` exacto. No busca por nombre traducido ni crea registros faltantes.
+- No fuerza `buys stolen = true` en Thieves Guild: ese valor pertenece a los datos nativos/heredados y el ZIP no lo cambia explícitamente. El log registra el estado efectivo para poder auditarlo.
+- Solo establece `vendor money` cuando hay una referencia `building`. El motor deriva el dinero de las tiendas de squad desde el stock y no lee ese campo para ellas.
+- Conserva el algoritmo nativo de fencing y los riesgos de vender a la propia squad.
+- Si un record no está cargado o no cumple el tipo/rol esperado, se omite y se escribe una línea de log; no se añade una dependencia externa.
+
+**Estado:** código incorporado en `ShopTradeDataPhase`; pendiente de CI y comprobación dentro de una partida con y sin el mod opcional que aporta el record de Lagoon Bar.

@@ -156,7 +156,10 @@ La respuesta utiliza evidencia, autoridad, gravedad y contexto:
 
 ### Gate 2 — Adaptadores Meitou
 
-- [ ] Añadir `IModDataPhase` para cambios FCS acotados en Trader, cerraduras, guardias y equipo.
+**Primer adaptador incorporado:** `ModEntry` implementa `IModDataPhase` y delega en `ShopTradeDataPhase`. Ajusta seis StringIds candidatos con guardas por existencia, tipo `SQUAD_TEMPLATE`, `is trader` y `vendors`. No fuerza `buys stolen` en Thieves Guild; solo lo desactiva en los dos bares seleccionados. `vendor money` se aplica únicamente a templates con referencia `building`. CI y prueba in-game pendientes.
+
+- [x] Añadir `IModDataPhase` para los primeros perfiles Trader de stock/reposición y dos reglas de bares.
+- [ ] Ampliar los cambios FCS a perfiles de cerraduras, guardias y equipo tras auditar sus registros.
 - [ ] Registrar un sistema con `ICrimeObserver`, `IGoodsTakenObserver`, `ITradeObserver` y `IModSaveData` solo para correlación y persistencia necesaria.
 - [ ] Añadir `ITradePriceFilter` solo cuando un balance de precio requiera lógica contextual.
 - [ ] Mantener observadores read-only y aplicar mutaciones por commands/inputs documentados.

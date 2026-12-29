@@ -30,7 +30,8 @@ La primera experiencia objetivo es **infiltración comercial → cerradura → r
 
 ### P2 — Datos y adaptadores
 
-- [ ] Añadir `IModDataPhase` para modificar registros FCS acotados de Trader, cerraduras, guardias y equipo.
+- [x] Añadir la primera `IModDataPhase` acotada para reposición/stock de templates Thieves Guild y compra de robados en dos bares concretos; guardas por StringId, tipo y rol Trader.
+- [ ] Extender `IModDataPhase` a perfiles de cerraduras, guardias y equipo después de auditar esos registros.
 - [ ] Registrar el sistema de correlación con ICrimeObserver, IGoodsTakenObserver, ITradeObserver e IModSaveData.
 - [ ] Usar ITradePriceFilter solo para ajustes de precio; no como bloqueo de venta.
 - [ ] Mantener observadores read-only y aplicar cambios de gameplay por commands/inputs.
@@ -38,7 +39,7 @@ La primera experiencia objetivo es **infiltración comercial → cerradura → r
 
 ### P3 — Balance y validación
 
-- [ ] Configurar fences por perfil/facción y mantener la detección de bienes robados de su propia squad.
+- [ ] Confirmar in-game los flags nativos `buys stolen` de cada template Thieves Guild y configurar perfiles de fence por facción si los datos base no los habilitan; mantener la detección de bienes robados de su propia squad.
 - [ ] Balancear resistencia al noqueo y rutinas de seguridad por rol.
 - [ ] Balancear cerraduras por facción, tipo y valor.
 - [ ] Auditar acumulación de bonos de sigilo/asesinato.

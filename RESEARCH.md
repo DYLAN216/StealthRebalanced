@@ -103,3 +103,16 @@ El snapshot de Realistic Trading sube la liquidez/reposición de varios template
 El snapshot de Realistic Thieving enlaza algunos templates de tiendas a un `AI_PACKAGE` Shop, ajusta composiciones de squads y usa un guardia/perfil Stats especializado. Por tanto, su comportamiento no se reduce a cambiar los niveles de cerradura.
 
 La auditoría de IDs y campos está en [docs/DATA_PROFILE_AUDIT.md](docs/DATA_PROFILE_AUDIT.md). La siguiente tarea concreta es inventariar los templates comerciales presentes en la versión objetivo y validar cada StringId antes de tocar los datos.
+
+
+## Primera implementación FCS: perfiles comerciales
+
+Se añadió `ShopTradeDataPhase`, invocada por `ModEntry : IMod, IModDataPhase`. Esta primera fase usa los StringIds observados en Realistic Trading como candidatos, pero comprueba que cada record esté cargado, sea `SQUAD_TEMPLATE`, tenga `is trader` y vendor lists antes de editarlo.
+
+- Ajusta `vendors fill total amount` y `vendors refresh time` en los templates seleccionados.
+- Aplica `vendor money` solo en shops con una referencia `building`, porque el motor ignora ese campo al llenar la bolsa de tiendas de squad.
+- Desactiva `buys stolen` en Adventurer Waystation Bar y, de forma opcional, Adventurer Lagoon Bar.
+- No fuerza `buys stolen = true` en Thieves Guild: el valor heredado se informa en el log y se verificará in-game antes de decidirlo.
+- Los registros opcionales/missing o con tipo/rol diferente se omiten sin crear dependencias.
+
+Se sube versión del manifiesto a 0.1.1 y se actualiza la descripción/What's New. El resto de las mecánicas de la cadena sigue pendiente.

@@ -26,10 +26,10 @@ La especificación completa y sus reglas de equilibrio están en [docs/DESIGN_SP
 
 Este repositorio todavía es un prototipo técnico, no una revisión jugable completa.
 
-- El punto de entrada registra las traducciones y la ventana estándar de novedades.
+- El punto de entrada registra las traducciones y la ventana estándar de novedades, y aplica una primera fase de datos FCS a templates comerciales concretos.
 - `SuspicionModel` es un cálculo determinista aislado, todavía provisional y no conectado a la simulación.
 - Los tipos `DetectionOutcome`, `CrimeAttribution` y `GuardResponse` representan conceptos separados para evitar confundir sospecha, delito y agresión.
-- No hay todavía un sistema de mundo registrado que cambie la detección, el robo, las cerraduras, los noqueos o las relaciones entre facciones.
+- La primera fase FCS ajusta reposición/stock de algunos templates de Thieves Guild y desactiva la compra de objetos robados en dos bares concretos. No implementa todavía sospecha, respuesta de guardias, ganzúas, noqueos ni persistencia de incidentes.
 - Las limitaciones de integración conocidas están documentadas en [docs/API_AUDIT.md](docs/API_AUDIT.md).
 
 La lista de tareas y criterios de aceptación está en [docs/TEST_PLAN.md](docs/TEST_PLAN.md). No se debe describir una mecánica como implementada hasta que tenga integración comprobada, CI aprobada y pruebas dentro del juego.
