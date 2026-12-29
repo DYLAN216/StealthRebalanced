@@ -32,7 +32,7 @@ La primera experiencia objetivo es **infiltración comercial → cerradura → r
 
 - [x] Añadir la primera `IModDataPhase` acotada para reposición/stock de templates Thieves Guild y compra de robados en dos bares concretos; guardas por StringId, tipo y rol Trader.
 - [ ] Extender `IModDataPhase` a perfiles de cerraduras, guardias y equipo después de auditar esos registros.
-- [ ] Registrar el sistema de correlación con ICrimeObserver, IGoodsTakenObserver, ITradeObserver e IModSaveData.
+- [x] Registrar ShopIncidentSystem con ICrimeObserver, IGoodsTakenObserver, ITradeObserver, IModSaveData e IStateHashed.
 - [ ] Usar ITradePriceFilter solo para ajustes de precio; no como bloqueo de venta.
 - [ ] Mantener observadores read-only y aplicar cambios de gameplay por commands/inputs.
 - [ ] No implementar barridos globales de NPC o inventarios.

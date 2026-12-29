@@ -128,3 +128,4 @@ Una mecánica no se considera terminada por compilar. Requiere pruebas automatiz
 - La bitácora conserva solo los últimos 256 eventos.
 - Rechazo explícito de versiones de formato desconocidas.
 - Los eventos guardados no dependen de CharacterIds del mundo anterior; esos IDs se descartan al leer.
+

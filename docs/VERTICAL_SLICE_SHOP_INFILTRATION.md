@@ -198,6 +198,6 @@ Los IDs y ejemplos concretos de los ZIP están en [DATA_PROFILE_AUDIT.md](DATA_P
 
 `ShopIncidentSystem` observa `ICrimeObserver`, `IGoodsTakenObserver` e `ITradeObserver` en un sistema añadido después de la parte de comercio. Conserva los últimos 256 eventos en una bitácora propia, con sidecar `IModSaveData` y `IStateHashed`.
 
-El callback no altera el mundo: solo copia el evento que entrega Meitou. La asignación de `LastingId` se realiza después en `Schedule`, fuera del callback de observador. Los `CharacterId` son referencias locales al mundo actual y se descartan al cargar; se conserva el `LastingId` cuando pudo asignarse antes del guardado.
+El callback no altera el mundo: solo copia el evento que entrega Meitou. La asignación de `LastingId` se realiza después en `Schedule`, fuera del callback de observador. Los `CharacterId` son referencias locales al mundo actual y se descartan al cargar; se conserva el `LastingId` cuando pudo asignarse antes del guardado. Si el usuario guarda antes del siguiente `Schedule`, el evento permanece en el sidecar, pero esa referencia de personaje queda sin resolver.
 
 **Límite actual:** esto registra la secuencia de eventos, pero todavía no asocia de forma inequívoca una instancia de objeto robada con la venta posterior: `GoodsTaken` y `TradeSale` exponen el ID del record y las unidades, no un identificador de instancia común. La sospecha, la respuesta de guardias y el matching fiable de procedencia siguen pendientes.

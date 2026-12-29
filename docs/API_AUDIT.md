@@ -70,7 +70,7 @@ La rama `setup/stealth-rebalanced` registra `ShopIncidentSystem` mediante `ModCo
 - Los callbacks solo agregan una instantánea de los datos nativos recibidos. No cambian personajes, inventarios, crímenes ni comercio.
 - Mantiene un anillo de los últimos 256 eventos (crimen, toma de bienes o trato completado) y limita los campos de texto.
 - La instantánea registra autor, testigo cuando el motor lo informa, otro personaje, facciones, squads, código/etapa, objeto, unidades, precio, localización de comercio y flags caught/delivered/buyback.
-- Los `CharacterId` son IDs locales de un mundo. No se usan tras cargar. `Schedule` promueve referencias disponibles a `LastingId` usando `world.LastingIds.GetOrGive` fuera de los observer callbacks, en una fase serial permitida. El sidecar guarda los LastingIds; los CharacterIds transitorios se descartan al leer.
+- Los `CharacterId` son IDs locales de un mundo. No se usan tras cargar. `Schedule` promueve referencias disponibles a `LastingId` usando `world.LastingIds.GetOrGive` fuera de los observer callbacks, en una fase serial permitida. El sidecar guarda los LastingIds; los CharacterIds transitorios se descartan al leer. Si se guarda antes del siguiente `Schedule`, el evento persiste pero sus referencias de personaje quedan sin resolver.
 - El registro es una **bitácora acotada de eventos**, no una correlación probada de una instancia de objeto: `GoodsTaken` y `TradeSale` exponen record/units pero no un ID común de instancia. No se debe afirmar que un objeto específico robado es el que luego se vendió solo por coincidir su record.
 - La bitácora no crea testigos ni delitos; el motor sigue siendo la autoridad para procedencia y fencing.
 
