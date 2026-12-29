@@ -106,3 +106,15 @@ El detalle, los escenarios A–J y los gates técnicos están en [VERTICAL_SLICE
 | Balance FCS | IModDataPhase | Cambiar perfiles de Trader, cerraduras, guardias y equipo de forma declarativa. |
 
 Detalle de firmas y límites: [API_AUDIT.md](API_AUDIT.md). Fuente: [engine pinned commit](https://github.com/Meitou-Modding-Ecosystem/MeitouClientSandbox/tree/9614fd64cf9e648db4dda4f26b1c0890e371f54f).
+
+
+## Próxima capa de implementación: perfiles FCS
+
+El origen de los perfiles de comerciantes y guardias ya está identificado en `SquadTemplate`:
+
+- Comerciante/fence: `SQUAD_TEMPLATE` / `UNIQUE_SQUAD_TEMPLATE` con `is trader` y `vendors`.
+- Economía: `vendor money`, `vendors fill total amount`, `vendors refresh time`, `buy mult`.
+- Política comercial: `buys stolen` y `buys illegal`.
+- Seguridad/rutinas: `squad`, `leader`, `AI packages` y perfiles `STATS`/equipo de los guardias.
+
+No modificar por coincidencia de nombre. El primer cambio de datos requiere inventario y confirmación de StringIds/tipos de los registros objetivo. Ver [DATA_PROFILE_AUDIT.md](DATA_PROFILE_AUDIT.md).

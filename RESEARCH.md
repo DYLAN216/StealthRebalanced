@@ -92,3 +92,14 @@ La inspección del código fuente fijado a v0.57.0 encontró contratos nativos q
 - IModSaveData permite guardar incidentes propios en el sidecar del mod; IModDataPhase permite editar registros FCS antes de construir el mundo.
 
 Ver [docs/API_AUDIT.md](docs/API_AUDIT.md) y [docs/VERTICAL_SLICE_SHOP_INFILTRATION.md](docs/VERTICAL_SLICE_SHOP_INFILTRATION.md). La siguiente auditoría debe identificar registros FCS concretos para los fences/guardias/cerraduras, no inventar adaptadores nuevos.
+
+
+## Auditoría de datos FCS — perfiles comerciales
+
+La clase `SquadTemplate` del engine confirma que los perfiles de tienda se definen por `SQUAD_TEMPLATE`/`UNIQUE_SQUAD_TEMPLATE`: `is trader`, `vendors`, `vendor money`, `vendors fill total amount`, `vendors refresh time`, `buy mult`, `buys stolen`, `buys illegal`, más `squad`, `leader` y `AI packages`.
+
+El snapshot de Realistic Trading sube la liquidez/reposición de varios templates asociados a Thieves Guild y fija `buys stolen = false` explícitamente en dos barras de aventureros. No se encontró un cambio explícito de `buys stolen = true` en sus templates Thieves Guild; ese valor podría ser heredado del conjunto de datos del juego, por lo que queda sin afirmar.
+
+El snapshot de Realistic Thieving enlaza algunos templates de tiendas a un `AI_PACKAGE` Shop, ajusta composiciones de squads y usa un guardia/perfil Stats especializado. Por tanto, su comportamiento no se reduce a cambiar los niveles de cerradura.
+
+La auditoría de IDs y campos está en [docs/DATA_PROFILE_AUDIT.md](docs/DATA_PROFILE_AUDIT.md). La siguiente tarea concreta es inventariar los templates comerciales presentes en la versión objetivo y validar cada StringId antes de tocar los datos.

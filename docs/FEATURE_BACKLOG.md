@@ -134,3 +134,19 @@ Referencia secundaria: **Realistic Thieving** y la referencia UWE ya aprobada en
 ## Fuera del alcance inicial
 
 Los cambios generales de coste de vivienda, salarios de todos los NPC y toda la economía de fabricación forman parte del alcance amplio de Realistic Trading, pero no son necesarios para el núcleo de sigilo. Solo se incorporarán si una prueba demuestra que afectan directamente el mercado de objetos robados o la progresión de infiltración.
+
+
+## H. Perfiles FCS de tiendas y guardias — siguiente entrega de datos
+
+La forma real de los perfiles comerciales está en [DATA_PROFILE_AUDIT.md](DATA_PROFILE_AUDIT.md).
+
+- [ ] Inventariar los `SQUAD_TEMPLATE` y `UNIQUE_SQUAD_TEMPLATE` del juego objetivo que tengan `is trader` y `vendors`.
+- [ ] Mapear por `StringId` cada tienda prioritaria, su town/faction, sus vendor lists, su composición `squad/leader` y AI packages.
+- [ ] Registrar el estado original de `buys stolen` y `buys illegal` antes de cambiarlo; no asumir su valor a partir del nombre del comerciante.
+- [ ] Definir perfiles propios para fence, tienda normal, bar y comercio de alto valor.
+- [ ] Configurar liquidez de fences y reposición por perfil; diferenciar tienda de edificio (`vendor money`) de tienda de squad (bolsa derivada del stock).
+- [ ] Auditar el coste y la cobertura de cada `VENDOR_LIST`; no ampliar todo el catálogo sin balance.
+- [ ] Mapear los guards asociados a cada template, sus Stats, equipo y AI packages.
+- [ ] Aplicar solo overrides sobre records existentes y comprobados mediante `IModDataPhase`.
+- [ ] Añadir tests que fallen de forma explícita cuando un record esperado no existe o cambió de tipo, sin editar otro registro por coincidencia de nombre.
+

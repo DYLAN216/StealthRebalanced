@@ -125,3 +125,14 @@ Las tareas accionables quedan en [FEATURE_BACKLOG.md](FEATURE_BACKLOG.md). La im
 - Verificar cada contrato de Meitou antes de conectar comportamiento en runtime.
 - Mantener separado sospecha, delito observado, atribución, respuesta del guardia y política de venta.
 - Medir balance en pruebas automatizadas e in-game antes de afirmar que una mecánica está terminada.
+
+
+## Precisión adicional: los dos mods actúan sobre perfiles distintos
+
+La lectura campo por campo de los binarios permite afinar la interpretación:
+
+- Realistic Trading modifica templates de tienda con valores de dinero/reposición. En el snapshot sí deja explícitamente `buys stolen = false` en Adventurer Waystation Bar y Adventurer Lagoon Bar. No hay un cambio explícito `buys stolen = true` en los templates Thieves Guild del ZIP; no debe afirmarse que ese archivo crea esas capacidades desde cero.
+- Realistic Thieving modifica AI package references en algunos templates concretos (por ejemplo shop hats holy, Shop weapons Holy, Shop trade adv y weapon vendor UC big), composición de guardias en otros y el perfil Shop Guard/Shopguard. Esto confirma que sus cambios cubren la configuración de tienda, el NPC que protege y su rutina.
+- Meitou confirma que esos datos comerciales viven en SQUAD_TEMPLATE/UNIQUE_SQUAD_TEMPLATE: `is trader`, `vendors`, `buys stolen`, `buys illegal`, dinero/reposición y referencias a `squad/leader/AI packages`. Los IDs históricos se presentan en [DATA_PROFILE_AUDIT.md](DATA_PROFILE_AUDIT.md).
+
+La conclusión práctica es mantener separados tres niveles: perfil de comprador/fence, stock/precio/reposición y seguridad/AI del comercio.

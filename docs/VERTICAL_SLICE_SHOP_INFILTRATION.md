@@ -180,3 +180,12 @@ La respuesta utiliza evidencia, autoridad, gravedad y contexto:
 ## Fuera de la primera cadena
 
 El overhaul completo de salarios, viviendas, demanda de todos los NPC y economía de fabricación sigue en backlog opcional. No debe retrasar la primera cadena de robo comercial hasta fence.
+
+
+## Configuración de datos del comercio
+
+Meitou deriva el perfil de una tienda desde su `SQUAD_TEMPLATE` o `UNIQUE_SQUAD_TEMPLATE`. Un template comercial requiere `is trader` y una o más referencias `vendors`. Los campos relevantes son `vendor money`, `vendors fill total amount`, `vendors refresh time`, `buy mult`, `buys stolen` y `buys illegal`. La composición `squad/leader` y `AI packages` define qué guardias/personajes y rutinas participan.
+
+Esto significa que el fence se debe configurar en el template comercial que realmente crea/abastece a la tienda; no en un supuesto flag global de facción. Las tiendas de edificio y las de squad tienen rutas distintas de stock y dinero.
+
+Los IDs y ejemplos concretos de los ZIP están en [DATA_PROFILE_AUDIT.md](DATA_PROFILE_AUDIT.md). No se aplicarán directamente: primero se comprueba si cada ID existe, su tipo, carga/compatibilidad, ciudad/facción y vínculos de vendor/guardia en el conjunto de datos objetivo.
