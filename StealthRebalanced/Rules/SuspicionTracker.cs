@@ -40,12 +40,21 @@ public static class SuspicionTracker
 
     private static DetectionOutcome Classify(float score, DetectionOutcome previous)
     {
-        if (previous == DetectionOutcome.IdentifiedIntruder && score >= IdentifiedExit) return DetectionOutcome.IdentifiedIntruder;
-        if (previous == DetectionOutcome.Investigating && score >= InvestigatingExit) return DetectionOutcome.Investigating;
-        if (previous == DetectionOutcome.Suspicious && score >= SuspiciousExit) return DetectionOutcome.Suspicious;
+        // Promote before applying retention thresholds. Otherwise a state can block its own
+        // escalation (for example, Suspicious would return before reaching Investigating).
         if (score >= IdentifiedEnter) return DetectionOutcome.IdentifiedIntruder;
+        if (previous == DetectionOutcome.IdentifiedIntruder && score >= IdentifiedExit)
+            return DetectionOutcome.IdentifiedIntruder;
+
         if (score >= InvestigatingEnter) return DetectionOutcome.Investigating;
+        if ((previous == DetectionOutcome.IdentifiedIntruder || previous == DetectionOutcome.Investigating)
+            && score >= InvestigatingExit)
+            return DetectionOutcome.Investigating;
+
         if (score >= SuspiciousEnter) return DetectionOutcome.Suspicious;
+        if (previous != DetectionOutcome.Unaware && score >= SuspiciousExit)
+            return DetectionOutcome.Suspicious;
+
         return DetectionOutcome.Unaware;
     }
 }

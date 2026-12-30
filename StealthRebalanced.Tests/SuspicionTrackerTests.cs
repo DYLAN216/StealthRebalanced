@@ -61,4 +61,42 @@ public sealed class SuspicionTrackerTests
         Assert.Throws<ArgumentOutOfRangeException>(() => SuspicionTracker.Advance(SuspicionState.Unaware, float.NaN, 1f, 1f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => SuspicionTracker.Advance(SuspicionState.Unaware, 0.5f, float.PositiveInfinity, 1f, 1f));
     }
+    [Fact]
+    public void Advance_DemotesThroughHysteresisBands()
+    {
+        var state = new SuspicionState(0.9f, DetectionOutcome.IdentifiedIntruder);
+
+        state = SuspicionTracker.Advance(state, 0f, 1f, 0.2f, 0.1f);
+        Assert.Equal(0.8f, state.Score, 3);
+        Assert.Equal(DetectionOutcome.IdentifiedIntruder, state.Outcome);
+
+        state = SuspicionTracker.Advance(state, 0f, 1f, 0.2f, 0.1f);
+        Assert.Equal(0.7f, state.Score, 3);
+        Assert.Equal(DetectionOutcome.Investigating, state.Outcome);
+
+        state = SuspicionTracker.Advance(state, 0f, 2f, 0.2f, 0.1f);
+        Assert.Equal(0.5f, state.Score, 3);
+        Assert.Equal(DetectionOutcome.Investigating, state.Outcome);
+
+        state = SuspicionTracker.Advance(state, 0f, 1f, 0.2f, 0.1f);
+        Assert.Equal(0.4f, state.Score, 3);
+        Assert.Equal(DetectionOutcome.Suspicious, state.Outcome);
+
+        state = SuspicionTracker.Advance(state, 0f, 2.6f, 0.2f, 0.1f);
+        Assert.Equal(0.14f, state.Score, 3);
+        Assert.Equal(DetectionOutcome.Unaware, state.Outcome);
+    }
+
+    [Fact]
+    public void Advance_SuspiciousState_IsRetainedUntilItsExitThreshold()
+    {
+        var state = new SuspicionState(0.18f, DetectionOutcome.Suspicious);
+        state = SuspicionTracker.Advance(state, 0f, 0.2f, 0.2f, 0.1f);
+        Assert.Equal(0.16f, state.Score, 3);
+        Assert.Equal(DetectionOutcome.Suspicious, state.Outcome);
+
+        state = SuspicionTracker.Advance(state, 0f, 0.2f, 0.2f, 0.1f);
+        Assert.Equal(0.14f, state.Score, 3);
+        Assert.Equal(DetectionOutcome.Unaware, state.Outcome);
+    }
 }
