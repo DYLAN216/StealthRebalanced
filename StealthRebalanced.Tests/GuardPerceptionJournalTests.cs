@@ -12,8 +12,8 @@ public sealed class GuardPerceptionJournalTests
     public void Observe_KeepsTheNewestSnapshotPerObserverTargetPair()
     {
         var journal = new GuardPerceptionJournal();
-        var observer = new LastingId(101);
-        var target = new LastingId(202);
+        var observer = new LastingId(101UL);
+        var target = new LastingId(202UL);
 
         Assert.True(journal.Observe(CreateRecord(observer, target, 100, StealthExposure.Noticed)));
         Assert.False(journal.Observe(CreateRecord(observer, target, 99, StealthExposure.Noticed)));
@@ -21,7 +21,7 @@ public sealed class GuardPerceptionJournalTests
 
         Assert.Equal(1, journal.Count);
         Assert.True(journal.TryGet(observer, target, out var latest));
-        Assert.Equal(101, latest.ObservationTick);
+        Assert.Equal(101L, latest.ObservationTick);
         Assert.Equal(StealthExposure.Detected, latest.Exposure);
     }
 
@@ -29,8 +29,8 @@ public sealed class GuardPerceptionJournalTests
     public void Expire_RemovesAWatcherWhenItsNativeWindowHasPassed()
     {
         var journal = new GuardPerceptionJournal();
-        var observer = new LastingId(101);
-        var target = new LastingId(202);
+        var observer = new LastingId(101UL);
+        var target = new LastingId(202UL);
         journal.Observe(CreateRecord(observer, target, 100, StealthExposure.Noticed));
 
         journal.Expire(currentTick: 110, maxAgeTicks: 10);

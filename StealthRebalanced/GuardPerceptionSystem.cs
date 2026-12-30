@@ -38,7 +38,11 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
             for (int targetSlot = 0; targetSlot < table.HighWater; targetSlot++)
             {
                 var target = table.Cold(targetSlot);
-                if (target is null || !target.IsPlayer || target.Watchers is not { Count: > 0 } watchers)
+                if (target is null || !target.IsPlayer)
+                    continue;
+
+                var watchers = target.Watchers;
+                if (watchers is null || watchers.Count == 0)
                     continue;
 
                 var targetId = table.IdOf(targetSlot);
