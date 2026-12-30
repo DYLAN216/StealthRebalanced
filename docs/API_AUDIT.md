@@ -1,8 +1,8 @@
 # Meitou API audit
 
-**Audit baseline:** 2026-12-30. **Data phase availability:** introduced in the engine on 2026-11-18 and included in Meitou 0.56.0 (released 2026-12-28); therefore the manifest floor `>=0.56.0` covers it. **Engine submodule:** MeitouClient v0.59.2, commit `cf63cf3f47c19ec39e05084fe582a2054b59a82e`. **Manifest floor:** `>=0.56.0`.
+**Audit baseline:** 2026-12-30. **API audit target:** MeitouClient v0.59.2, commit `cf63cf3f47c19ec39e05084fe582a2054b59a82e`. **Current integration branch pin:** MeitouClientSandbox v0.57.0, commit `9614fd64cf9e648db4dda4f26b1c0890e371f54f`; every API member used by the perception adapter was cross-checked against this pin. **Data phase availability:** introduced in the engine on 2026-11-18 and included in Meitou 0.56.0 (released 2026-12-28); therefore the manifest floor `>=0.56.0` covers it. **Manifest floor:** `>=0.56.0`.
 
-This audit separates confirmed engine contracts from features that still lack a supported hook. The source links below are pinned to the engine commit used by this repository.
+This audit separates confirmed engine contracts from features that still lack a supported hook. The v0.59.2 links below document the target release; the perception adapter's used APIs were also checked in the current v0.57.0 integration pin.
 
 ## Confirmed contracts usable by the first vertical slice
 
@@ -46,7 +46,7 @@ The earlier assumption that there was no supported way to read guard perception 
 
 ### Confidence and approximations in the engine research
 
-Meitou's `docs/game/perception.md` is a reverse-engineering research document, not a promise of perfect parity. I did not find an `Experimental` marker on the perception APIs themselves. The document instead distinguishes Verified binary literals from Observed/Unknown interpretations and explicitly says simulation senses/leash remain approximations. The `AggroSystem` source describes its implementation as an engine stand-in for the original sense system. That is a warning about parity, not a reason to replace the native algorithm inside this mod.
+Meitou's `docs/game/perception.md` is a reverse-engineering research document, not a promise of perfect parity. I did not find an `Experimental` marker on the perception APIs themselves. The document instead distinguishes Verified binary literals from Observed/Unknown interpretations and explicitly says simulation senses/leash remain approximations. The `AggroSystem` source describes its implementation as an engine stand-in for the original sense system. That is a warning about parity, not a reason to replace the native algorithm inside this mod. The used public members (`SensesOf`, `Spotted`, `WatcherSeconds`, `SenseBlock.TryGet/Faded`, `StealthExposure`, `StealthWatcher`, and `CharacterCold.Watchers`) are present in both the current v0.57.0 integration pin and the v0.59.2 audit target.
 
 For Stealth Rebalanced, the practical contract is:
 
