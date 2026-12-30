@@ -138,7 +138,7 @@ public sealed class GuardPerceptionJournalTests
         }
 
         Assert.Equal(GuardPerceptionJournal.Capacity, journal.Count);
-        Assert.False(journal.TryGet(new LastingId(1), new LastingId(1001), out _));
+        Assert.False(journal.TryGet(new LastingId(1UL), new LastingId(1001UL), out _));
         Assert.True(journal.TryGet(
             new LastingId((ulong)(GuardPerceptionJournal.Capacity + 5)),
             new LastingId((ulong)(1000 + GuardPerceptionJournal.Capacity + 5)),
