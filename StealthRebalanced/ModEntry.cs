@@ -2,6 +2,7 @@ using GutenStructure.Localisation;
 using GutenStructure.WhatsNew;
 using Meitou.Modding;
 using Meitou.Simulation;
+using Meitou.Simulation.Aggro;
 
 namespace StealthRebalanced;
 
@@ -18,6 +19,7 @@ public sealed class ModEntry : IMod, IModDataPhase
     public void Initialize(ModContext context)
     {
         context.AddSystem("ShopIncidents", _ => new ShopIncidentSystem(), SystemAnchor.AfterPart(StandardParts.Trade));
+        context.AddSystem("GuardPerception", build => new GuardPerceptionSystem(build.Find<AggroSystem>()), SystemAnchor.End);
         ModText.Register(context);
         WhatsNewWindow.Add(context, context.AddSettings(new StealthRebalancedSettings()));
         context.Log(ModText.Get("Stealth Rebalanced is loaded."));

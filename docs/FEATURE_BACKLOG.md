@@ -12,7 +12,11 @@ La primera experiencia objetivo es **infiltración comercial → cerradura → r
 
 - [ ] Mapear los registros FCS que proporcionan el Trader a cada tienda/facción objetivo y cómo se establece `BuysStolen` / `BuysIllegal`.
 - [ ] Confirmar qué eventos de delito se emiten por cada fase de ganzúa vanilla, en especial los fallos.
-- [x] Definir y probar un tracker puro con acumulación, decaimiento e histéresis. [ ] Delimitar e integrar el pipeline de sospecha que excede la detección nativa de trespassing.
+- [x] Definir y probar un tracker puro con acumulación, decaimiento e histéresis.
+- [x] Confirmar la superficie pública de exposición de sigilo de Meitou v0.59.2 (`StealthWatcher`, `StealthExposure`, `SenseBlock`, `AggroSystem.Spotted`).
+- [x] Implementar un adaptador read-only de exposición reciente con LastingIds, límite, expiración, hash y sidecar.
+- [ ] Clasificar los observadores nativos por rol de seguridad, autoridad, facción y establecimiento.
+- [ ] Delimitar e integrar la política de sospecha que excede la percepción nativa de Meitou.
 - [ ] Identificar AI packages/horarios y datos de protección de guardias comerciales.
 - [ ] Identificar el widget exacto de flechas de detección.
 - [ ] Completar auditoría de multiplicadores de equipo/slots y acumulación.
@@ -35,7 +39,8 @@ La primera experiencia objetivo es **infiltración comercial → cerradura → r
 - [x] Registrar ShopIncidentSystem con ICrimeObserver, IGoodsTakenObserver, ITradeObserver, IModSaveData e IStateHashed.
 - [ ] Usar ITradePriceFilter solo para ajustes de precio; no como bloqueo de venta.
 - [ ] Mantener observadores read-only y aplicar cambios de gameplay por commands/inputs.
-- [ ] No implementar barridos globales de NPC o inventarios.
+- [x] No implementar barridos globales de NPC o inventarios: el adaptador solo recorre personajes del jugador y sus listas nativas de Watchers.
+- [ ] Conectar la evidencia nativa con el tracker solo después de resolver autoridad, rol y contexto; `Detected` no prueba por sí solo intrusión ni crimen.
 
 ### P3 — Balance y validación
 
