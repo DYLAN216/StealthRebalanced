@@ -46,7 +46,9 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     continue;
 
                 var targetId = table.IdOf(targetSlot);
-                var targetLastingId = world.LastingIds.GetOrGive(targetId);
+                var targetLastingId = EnsureLastingId(world, targetId, target);
+                if (targetLastingId.IsNone)
+                    continue;
 
                 foreach (var watcher in watchers)
                 {
@@ -83,8 +85,12 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         }
                     }
 
+                    var observerLastingId = EnsureLastingId(world, watcher.Looker, observer);
+                    if (observerLastingId.IsNone)
+                        continue;
+
                     var record = new GuardPerceptionRecord(
-                        Observer: world.LastingIds.GetOrGive(watcher.Looker),
+                        Observer: observerLastingId,
                         Target: targetLastingId,
                         ObservationTick: watcher.Tick,
                         Exposure: watcher.Level,
@@ -114,10 +120,27 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
 
     public void Hash(ref StateHasher hasher) => _journal.Hash(ref hasher);
 
+    private static LastingId EnsureLastingId(World world, CharacterId character, CharacterCold cold)
+    {
+        if (!cold.LastingId.IsNone)
+            return cold.LastingId;
+
+        // Save capture can overlap a tick. The engine explicitly refuses new lasting IDs during that
+        // window; skip this sample and try on the next serial tick instead of faulting the system.
+        try
+        {
+            return world.LastingIds.GetOrGive(character);
+        }
+        catch (InvalidOperationException)
+        {
+            return LastingId.None;
+        }
+    }
+
     private static long NativeWatcherWindowTicks(World world)
     {
         var tickSeconds = world.TickSeconds;
-        if (!double.IsFinite(tickSeconds) || tickSeconds <= 0)
+        if (!float.IsFinite(tickSeconds) || tickSeconds <= 0)
             return 1;
 
         return Math.Max(1L, (long)Math.Ceiling(AggroSystem.WatcherSeconds / tickSeconds));
