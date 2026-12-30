@@ -12,7 +12,7 @@ La primera experiencia objetivo es **infiltración comercial → cerradura → r
 
 - [ ] Mapear los registros FCS que proporcionan el Trader a cada tienda/facción objetivo y cómo se establece `BuysStolen` / `BuysIllegal`.
 - [ ] Confirmar qué eventos de delito se emiten por cada fase de ganzúa vanilla, en especial los fallos.
-- [ ] Delimitar el pipeline de sospecha que excede la detección nativa de trespassing.
+- [x] Definir y probar un tracker puro con acumulación, decaimiento e histéresis. [ ] Delimitar e integrar el pipeline de sospecha que excede la detección nativa de trespassing.
 - [ ] Identificar AI packages/horarios y datos de protección de guardias comerciales.
 - [ ] Identificar el widget exacto de flechas de detección.
 - [ ] Completar auditoría de multiplicadores de equipo/slots y acumulación.

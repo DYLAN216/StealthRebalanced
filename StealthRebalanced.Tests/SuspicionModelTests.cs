@@ -15,6 +15,13 @@ public sealed class SuspicionModelTests
     }
 
     [Fact]
+    public void Calculate_RejectsNonFiniteInputs()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => SuspicionModel.Calculate(new SuspicionInputs(float.NaN, 50, 0.5f, 0.5f, 0.5f, 0.5f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SuspicionModel.Calculate(new SuspicionInputs(50, 50, 0.5f, float.PositiveInfinity, 0.5f, 0.5f)));
+    }
+
+    [Fact]
     public void HigherStealth_ReducesSuspicion_WhenContextIsUnchanged()
     {
         var novice = SuspicionModel.Calculate(new SuspicionInputs(10, 60, 0.4f, 0.8f, 0.8f, 0.7f));

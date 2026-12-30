@@ -118,3 +118,10 @@ El origen de los perfiles de comerciantes y guardias ya está identificado en `S
 - Seguridad/rutinas: `squad`, `leader`, `AI packages` y perfiles `STATS`/equipo de los guardias.
 
 No modificar por coincidencia de nombre. El primer cambio de datos requiere inventario y confirmación de StringIds/tipos de los registros objetivo. Ver [DATA_PROFILE_AUDIT.md](DATA_PROFILE_AUDIT.md).
+
+
+## Modelo puro de sospecha: segunda capa
+
+Se añadió `SuspicionTracker` como regla determinista independiente de la simulación. Avanza un score hacia un objetivo con tasas separadas de subida y caída, límites de tiempo y umbrales con histéresis para evitar oscilaciones en los bordes.
+
+Los umbrales son provisionales (`0.20/0.55/0.85` de entrada; `0.15/0.45/0.72` de salida) y no deben considerarse balance final. El tracker no lee percepción, distancia, visibilidad ni intrusión del mundo y no está registrado como sistema Meitou. La integración queda bloqueada hasta verificar una fuente real de señales guardia-jugador.

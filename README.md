@@ -27,7 +27,7 @@ La especificación completa y sus reglas de equilibrio están en [docs/DESIGN_SP
 Este repositorio todavía es un prototipo técnico, no una revisión jugable completa.
 
 - El punto de entrada registra las traducciones, aplica perfiles FCS comerciales concretos y registra un observador de eventos nativos de crimen, toma de bienes y ventas.
-- `SuspicionModel` es un cálculo determinista aislado, todavía provisional y no conectado a la simulación.
+- `SuspicionModel` y `SuspicionTracker` son reglas deterministas aisladas: el tracker acumula/decae sospecha con histéresis y límites de tasa. Sus coeficientes y umbrales son provisionales; no están conectados a señales de percepción ni a la simulación.
 - Los tipos `DetectionOutcome`, `CrimeAttribution` y `GuardResponse` representan conceptos separados para evitar confundir sospecha, delito y agresión.
 - La fase FCS ajusta reposición/stock de algunos templates comerciales y desactiva la compra de robados en dos bares concretos. `ShopIncidentSystem` guarda los últimos 256 eventos nativos y promueve los `CharacterId` disponibles a `LastingId` en `Schedule`. Si se guarda antes de esa fase, persiste el evento pero no una identidad de personaje aún no resuelta. Todavía no enlaza una instancia concreta de objeto entre robo y venta ni implementa sospecha, respuesta de guardias, ganzúas, noqueos o UI.
 - Las limitaciones de integración conocidas están documentadas en [docs/API_AUDIT.md](docs/API_AUDIT.md).
