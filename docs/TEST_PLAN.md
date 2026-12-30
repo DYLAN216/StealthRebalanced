@@ -10,6 +10,7 @@ La especificación de [DESIGN_SPEC.md](DESIGN_SPEC.md) define el resultado desea
 - La descripción del Workshop cumple las restricciones VDF del template.
 - No se reclaman números de task types o dialogue codes sin bloque asignado.
 - Los tipos conceptuales separan detección, atribución del delito y respuesta del guardia.
+- El journal de percepción conserva una única lectura reciente por pareja con LastingIds, limita su capacidad, expira fuera de la ventana nativa y valida el formato de guardado.
 
 ## Criterios de aceptación por área
 
@@ -129,3 +130,15 @@ Una mecánica no se considera terminada por compilar. Requiere pruebas automatiz
 - Rechazo explícito de versiones de formato desconocidas.
 - Los eventos guardados no dependen de CharacterIds del mundo anterior; esos IDs se descartan al leer.
 
+
+
+## Adaptador de percepción nativa de guardias
+
+- El adaptador lee en `SlowWorld`, después de commit y de los sistemas estándar; no lee `AggroSystem` desde una fase paralela.
+- Solo recorre personajes `IsPlayer` y sus listas `Watchers`; no barre NPCs, inventarios ni entidades del mundo.
+- Una lectura más antigua no reemplaza una más nueva para la misma pareja observador-objetivo.
+- Las entradas se descartan al superar la ventana de cuatro segundos del watcher nativo.
+- El sidecar persiste LastingIds y hechos nativos, nunca CharacterIds de un mundo anterior.
+- `SenseBlock` ausente o sin entrada no se interpreta como prueba de que el guardia no percibió al jugador (límite de 40 y fade).
+- `Detected` se conserva como nivel nativo, sin inferir si vino del spot meter o de `AggroSystem.Notice`.
+- La integración in-game debe verificar Noticed, Detected, desaparición por expiración, forced Notice, save/load y no alteración del comportamiento vanilla.
