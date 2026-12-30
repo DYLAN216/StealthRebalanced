@@ -44,9 +44,9 @@ The earlier assumption that there was no supported way to read guard perception 
 | `CharacterCold.StealthExposure` / `StealthExposureTick` | The most exposed level the player-side sneaker received in a tick. | Aggregated across observers; it cannot attribute a level to a specific guard. |
 | `StealthExposure` | Distinguishes `Unobserved`, `Near`, `Noticed` and `Detected`. | `Watchers` stores Noticed/Detected entries; it does not provide per-observer Near records. |
 
-### What the engine's research calls experimental or approximate
+### Confidence and approximations in the engine research
 
-Meitou's `docs/game/perception.md` is a reverse-engineering research document, not a promise of perfect parity. Its header explicitly distinguishes Verified binary literals from Observed/Unknown interpretations and says simulation senses/leash remain approximations. The `AggroSystem` source itself describes the implementation as an engine stand-in for the original sense system.
+Meitou's `docs/game/perception.md` is a reverse-engineering research document, not a promise of perfect parity. I did not find an `Experimental` marker on the perception APIs themselves. The document instead distinguishes Verified binary literals from Observed/Unknown interpretations and explicitly says simulation senses/leash remain approximations. The `AggroSystem` source describes its implementation as an engine stand-in for the original sense system. That is a warning about parity, not a reason to replace the native algorithm inside this mod.
 
 For Stealth Rebalanced, the practical contract is:
 

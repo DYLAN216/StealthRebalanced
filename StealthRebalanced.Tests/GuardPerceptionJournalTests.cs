@@ -50,6 +50,32 @@ public sealed class GuardPerceptionJournalTests
     }
 
     [Fact]
+    public void Observe_RejectsLevelsThatAreNotStoredInTheNativeWatcherList()
+    {
+        var journal = new GuardPerceptionJournal();
+        var observer = new LastingId(101UL);
+        var target = new LastingId(202UL);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            journal.Observe(CreateRecord(observer, target, 10, StealthExposure.Near)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            journal.Observe(CreateRecord(observer, target, 10, StealthExposure.Unobserved)));
+        Assert.Empty(journal.Records);
+    }
+
+    [Fact]
+    public void Observe_RejectsMissingStableIdsAndNegativeTicks()
+    {
+        var journal = new GuardPerceptionJournal();
+
+        Assert.Throws<ArgumentException>(() =>
+            journal.Observe(CreateRecord(LastingId.None, new LastingId(202UL), 10, StealthExposure.Noticed)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            journal.Observe(CreateRecord(new LastingId(101UL), new LastingId(202UL), -1, StealthExposure.Noticed)));
+        Assert.Empty(journal.Records);
+    }
+
+    [Fact]
     public void SaveData_RoundTripsStablePairIdsAndNativeSenseFacts()
     {
         var expected = CreateRecord(
