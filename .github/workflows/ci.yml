@@ -6,11 +6,13 @@ name: CI
     - beta
     - main
     - release
+    - 'setup/**'
   push:
     branches:
     - beta
     - main
     - release
+    - 'setup/**'
 permissions:
   contents: read
 concurrency:
