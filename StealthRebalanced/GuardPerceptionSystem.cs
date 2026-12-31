@@ -106,7 +106,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                             var pausedObserver = table.Cold(pausedSlot)!;
                             var pausedObserverId = EnsureLastingId(world, watcher.Looker, pausedObserver);
                             if (!pausedObserverId.IsNone)
-                                _lastKnownPositions.TryPause(pausedObserverId, targetLastingId);
+                                _lastKnownPositions.TryPause(pausedObserverId, targetLastingId, world.Tick);
                         }
                         continue;
                     }
@@ -454,7 +454,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
             bool sneaking = target.Crouched || (target.Orders & CharacterOrders.Sneak) != 0;
             if (!sneaking)
             {
-                _lastKnownPositions.TryPause(response.Observer, response.Target);
+                _lastKnownPositions.TryPause(response.Observer, response.Target, world.Tick);
                 continue;
             }
 
