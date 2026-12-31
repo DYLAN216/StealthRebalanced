@@ -39,13 +39,15 @@ public sealed class LastKnownPositionJournalTests
 
 
     [Fact]
-    public void ResponseLatches_AreOneShotUntilFreshVisualContact()
+    public void ResponseLatches_AllowThreeWarningsAndResetInvestigationOnFreshVisualContact()
     {
         var journal = new LastKnownPositionJournal();
         var observer = new LastingId(11UL);
         var target = new LastingId(22UL);
         journal.ObserveVisual(observer, target, 20, new Vector3(8, 0, 2), seen: true);
 
+        Assert.True(journal.TryMarkWarningIssued(observer, target));
+        Assert.True(journal.TryMarkWarningIssued(observer, target));
         Assert.True(journal.TryMarkWarningIssued(observer, target));
         Assert.False(journal.TryMarkWarningIssued(observer, target));
         Assert.True(journal.TryMarkInvestigationIssued(observer, target));
@@ -55,6 +57,7 @@ public sealed class LastKnownPositionJournalTests
         Assert.True(journal.TryGet(observer, target, out var record));
         Assert.False(record.InvestigationIssued);
         Assert.True(record.WarningIssued);
+        Assert.Equal(3, record.WarningCount);
     }
 
     [Fact]
