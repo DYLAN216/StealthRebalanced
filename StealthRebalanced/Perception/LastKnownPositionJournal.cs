@@ -174,7 +174,7 @@ public sealed class LastKnownPositionJournal
         if (reader.ReadInt32() != SaveMagic)
             throw new InvalidDataException("Stealth Rebalanced last-known-position data has an invalid header.");
         int version = reader.ReadInt32();
-        if (version != SaveVersion)
+        if (version is < 2 or > SaveVersion)
             throw new InvalidDataException($"Stealth Rebalanced last-known-position format {version} is not supported.");
         int count = reader.ReadInt32();
         if (count is < 0 or > Capacity)
@@ -183,18 +183,20 @@ public sealed class LastKnownPositionJournal
         var restored = new List<LastKnownPositionRecord>(count);
         for (int i = 0; i < count; i++)
         {
+            var observer = new LastingId(reader.ReadUInt64());
+            var target = new LastingId(reader.ReadUInt64());
+            long seenTick = reader.ReadInt64();
+            var position = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            bool investigationIssued = reader.ReadBoolean();
+            bool warningIssued = reader.ReadBoolean();
+            long inspectionStartedTick = version >= 3 ? reader.ReadInt64() : -1;
+            bool inspectionCompleted = version >= 3 && reader.ReadBoolean();
+            int warningCount = version >= 4 ? reader.ReadInt32() : (warningIssued ? 1 : 0);
+            bool sightLostAfterWarning = version >= 4 && reader.ReadBoolean();
+            bool attackIssued = version >= 5 && reader.ReadBoolean();
             var record = new LastKnownPositionRecord(
-                new LastingId(reader.ReadUInt64()),
-                new LastingId(reader.ReadUInt64()),
-                reader.ReadInt64(),
-                new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()),
-                reader.ReadBoolean(),
-                reader.ReadBoolean(),
-                reader.ReadInt64(),
-                reader.ReadBoolean(),
-                reader.ReadInt32(),
-                reader.ReadBoolean(),
-                reader.ReadBoolean());
+                observer, target, seenTick, position, investigationIssued, warningIssued,
+                inspectionStartedTick, inspectionCompleted, warningCount, sightLostAfterWarning, attackIssued);
             if (record.Observer.IsNone || record.Target.IsNone || record.SeenTick < 0 || record.WarningCount is < 0 or > 3 ||
                 !float.IsFinite(record.Position.X) || !float.IsFinite(record.Position.Y) || !float.IsFinite(record.Position.Z) ||
                 restored.Exists(x => x.Observer == record.Observer && x.Target == record.Target))
