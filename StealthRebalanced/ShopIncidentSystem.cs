@@ -43,13 +43,16 @@ internal sealed class ShopIncidentSystem :
         if (crime.Code is not (CrimeCode.Theft or CrimeCode.Looting) || crime.Witness.IsNone)
             return;
 
+        // Copy the value-type fields before the LINQ cleanup below; CrimeNoted receives
+        // the event by readonly reference and C# forbids capturing that parameter in lambdas.
+        long crimeTick = crime.Tick;
         var key = (crime.Culprit, crime.Witness, crime.Code);
         if (_recentIncidents.TryGetValue(key, out long previousTick) &&
-            crime.Tick >= previousTick &&
-            crime.Tick - previousTick <= IncidentDeduplicationTicks)
+            crimeTick >= previousTick &&
+            crimeTick - previousTick <= IncidentDeduplicationTicks)
             return;
 
-        _recentIncidents[key] = crime.Tick;
+        _recentIncidents[key] = crimeTick;
         _pendingAlarms.Enqueue(crime);
         while (_pendingAlarms.Count > MaxPendingAlarms)
             _pendingAlarms.Dequeue();
@@ -58,8 +61,8 @@ internal sealed class ShopIncidentSystem :
         if (_recentIncidents.Count > MaxPendingAlarms * 4)
         {
             foreach (var stale in _recentIncidents
-                         .Where(pair => crime.Tick < pair.Value ||
-                                        crime.Tick - pair.Value > IncidentDeduplicationTicks)
+                         .Where(pair => crimeTick < pair.Value ||
+                                        crimeTick - pair.Value > IncidentDeduplicationTicks)
                          .Select(pair => pair.Key)
                          .ToArray())
                 _recentIncidents.Remove(stale);
@@ -116,8 +119,6 @@ internal sealed class ShopIncidentSystem :
             TaskType.UnprovokedFocusedMeleeAttack,
             crime.Culprit,
             queued: false);
-
-        _log($"[SR][ShopIncident][SHOPKEEPER_RESPONSE] witness={witnessId} culprit={crime.Culprit} tick={crime.Tick} canRun={order.CanRun} verdict={order.Verdict} reason={order.Why ?? "none"}");
 
         _dialogue?.Say(
             world,
@@ -181,10 +182,8 @@ internal sealed class ShopIncidentSystem :
             if (order.CanRun)
                 dispatched++;
 
-            _log($"[SR][ShopIncident][GUARD_RESPONSE] witness={witnessId} guard={guardId} culprit={culprit} canRun={order.CanRun} verdict={order.Verdict} queued=true");
         }
 
-        _log($"[SR][ShopIncident][GUARD_SCAN] witness={witnessId} culprit={culprit} radius={AlarmGuardRadius:F1} scanned={scanned} eligible={eligible} dispatched={dispatched} rejectedCombat={rejectedCombat} rejectedRole={rejectedRole}");
     }
 
     private bool IsExemptFaction(int faction)
