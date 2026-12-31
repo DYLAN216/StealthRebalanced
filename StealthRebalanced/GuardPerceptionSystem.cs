@@ -148,8 +148,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     // Test response: when native sight fully spots a player, issue one ambient warning.
                     // This is presentation only; it does not trigger a crime or arrest dialogue.
                     if (record.Seen && record.SpotMeterFull &&
-                        !_lastKnownPositions.TryGet(record.Observer, record.Target, out var priorWarning) ||
-                        (record.Seen && record.SpotMeterFull && !priorWarning.WarningIssued))
+                        _lastKnownPositions.TryGet(record.Observer, record.Target, out var warningState) &&
+                        !warningState.WarningIssued)
                     {
                         if (_dialogue is not null && _dialogue.Say(
                                 world,
