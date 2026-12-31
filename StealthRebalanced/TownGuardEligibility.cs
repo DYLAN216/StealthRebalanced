@@ -57,10 +57,13 @@ internal static class TownGuardEligibility
         long maxAgeTicks) =>
         runningRow == TaskType.MoveCusOrdered &&
         hasResponseRecord &&
-        currentTick >= response.SeenTick &&
-        currentTick - response.SeenTick <= maxAgeTicks &&
         response.WarningCount <= 3 &&
-        !response.AttackIssued;
+        !response.AttackIssued &&
+        ((currentTick >= response.SeenTick &&
+          currentTick - response.SeenTick <= maxAgeTicks) ||
+         (response.InvestigationIssued &&
+          response.SearchStartedTick >= 0 &&
+          currentTick <= response.SearchDeadlineTick));
 
     /// <summary>
     /// Positive allow-list for civilian witnesses. Unknown jobs do not become civilians implicitly.
