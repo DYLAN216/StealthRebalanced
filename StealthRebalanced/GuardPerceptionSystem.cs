@@ -182,12 +182,12 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                             // MeleeAttack (an AI goal task), this gives the guard a specific target.
                             var attack = world.GiveOrder(
                                 watcher.Looker,
-                                TaskType.FocusedMeleeAttack,
+                                TaskType.UnprovokedFocusedMeleeAttack,
                                 targetId);
                             if (attack.CanRun && _lastKnownPositions.TryMarkAttackIssued(record.Observer, record.Target))
                             {
                                 observer.SpeedCaps.Remove("stealth.rebalanced.investigation");
-                                _log($"[SR][GuardResponse][ATTACK] observer={record.Observer.Value} target={record.Target.Value} task={TaskType.FocusedMeleeAttack} result={attack}");
+                                _log($"[SR][GuardResponse][ATTACK] observer={record.Observer.Value} target={record.Target.Value} task={TaskType.UnprovokedFocusedMeleeAttack} result={attack}");
                             }
                             else
                             {
