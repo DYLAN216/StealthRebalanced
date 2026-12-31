@@ -19,7 +19,7 @@ public sealed class ModEntry : IMod, IModDataPhase
     public void Initialize(ModContext context)
     {
         context.AddSystem("ShopIncidents", _ => new ShopIncidentSystem(), SystemAnchor.AfterPart(StandardParts.Trade));
-        context.AddSystem("GuardPerception", build => new GuardPerceptionSystem(build.Find<AggroSystem>()), SystemAnchor.End);
+        context.AddSystem("GuardPerception", build => new GuardPerceptionSystem(build.Find<AggroSystem>(), message => context.Log(message)), SystemAnchor.End);
         ModText.Register(context);
         WhatsNewWindow.Add(context, context.AddSettings(new StealthRebalancedSettings()));
         context.Log(ModText.Get("Stealth Rebalanced is loaded."));
