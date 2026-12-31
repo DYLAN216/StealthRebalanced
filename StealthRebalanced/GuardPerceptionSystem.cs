@@ -25,8 +25,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private readonly GuardPerceptionJournal _journal = new();
     private readonly LastKnownPositionJournal _lastKnownPositions = new();
     // Runtime-only state: remembers the guard's movement mode only while this system instance is
-    // actively speeding up an investigation. Intentionally excluded from Write/Read/Hash; it is not
-    // save-game state and must never be treated as a persistent reference.
+    // actively speeding up an investigation. Intentionally excluded from Write/Read/Hash.
+    private readonly Dictionary<LastingId, byte> _investigationOriginalSpeedModes = new();
     private long _nextSummaryTick;
     private bool _reportedMissingAggro;
 
