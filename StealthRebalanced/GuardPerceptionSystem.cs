@@ -8,7 +8,6 @@ using Meitou.Simulation.Aggro;
 using Meitou.Simulation.Dialogue;
 using Meitou.Simulation.Player;
 using Meitou.Simulation.Movement;
-using Meitou.Simulation.Population;
 using System.Collections.Generic;
 using StealthRebalanced.Perception;
 
@@ -21,7 +20,6 @@ namespace StealthRebalanced;
 internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateHashed
 {
     private readonly AggroSystem? _aggro;
-    private readonly PopulationData _population;
     private readonly DialogueSystem? _dialogue;
     private readonly Action<string> _log;
     private readonly GuardPerceptionJournal _journal = new();
@@ -40,10 +38,9 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private long _nextSummaryTick;
     private bool _reportedMissingAggro;
 
-    public GuardPerceptionSystem(AggroSystem? aggro, DialogueSystem? dialogue, PopulationData population, Action<string> log)
+    public GuardPerceptionSystem(AggroSystem? aggro, DialogueSystem? dialogue, Action<string> log)
     {
         _aggro = aggro;
-        _population = population;
         _dialogue = dialogue;
         _log = log;
         _log(aggro is null
