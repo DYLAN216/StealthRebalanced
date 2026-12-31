@@ -8,6 +8,7 @@ using Meitou.Simulation.Aggro;
 using Meitou.Simulation.Dialogue;
 using Meitou.Simulation.Player;
 using Meitou.Simulation.Movement;
+using Meitou.Simulation.Population;
 using System.Collections.Generic;
 using StealthRebalanced.Perception;
 
@@ -20,6 +21,8 @@ namespace StealthRebalanced;
 internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateHashed
 {
     private readonly AggroSystem? _aggro;
+    private readonly PopulationData _population;
+    private readonly int _shinobiFaction;
     private readonly DialogueSystem? _dialogue;
     private readonly Action<string> _log;
     private readonly GuardPerceptionJournal _journal = new();
@@ -30,9 +33,11 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private long _nextSummaryTick;
     private bool _reportedMissingAggro;
 
-    public GuardPerceptionSystem(AggroSystem? aggro, DialogueSystem? dialogue, Action<string> log)
+    public GuardPerceptionSystem(AggroSystem? aggro, DialogueSystem? dialogue, PopulationData population, Action<string> log)
     {
         _aggro = aggro;
+        _population = population;
+        _shinobiFaction = population.FactionIndex("14491-rebirth.mod");
         _dialogue = dialogue;
         _log = log;
         _log(aggro is null
@@ -99,6 +104,19 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     var observer = table.Cold(observerSlot);
                     if (observer is null || observer.IsPlayer)
                         continue;
+
+                    // Only local guards may investigate or escalate. Visitors, civilians,
+                    // traders and Shinobi remain witnesses only and never receive aggressive orders.
+                    var observerPosition = table.Next[observerSlot].Position;
+                    int observerTown = _population.TownAt(observerPosition);
+                    int observerTownFaction = _population.FactionOfSite(observerTown);
+                    if (!TownGuardEligibility.IsEligibleLocalGuard(
+                            observer.Faction, observer.Guarding, observer.InCombat,
+                            observerTownFaction, _shinobiFaction))
+                    {
+                        RestoreInvestigationSpeed(observer, EnsureLastingId(world, watcher.Looker, observer));
+                        continue;
+                    }
 
                     bool hasSenseEntry = false;
                     bool senseFaded = false;
