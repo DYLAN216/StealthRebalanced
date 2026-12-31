@@ -99,6 +99,21 @@ public sealed class LastKnownPositionJournalTests
     }
 
     [Fact]
+    public void LeavingStealth_PreservesRemainingWarningDelay()
+    {
+        var journal = new LastKnownPositionJournal();
+        var observer = new LastingId(11UL);
+        var target = new LastingId(22UL);
+        journal.ObserveVisual(observer, target, 20, new Vector3(8, 0, 2), seen: true);
+        Assert.True(journal.TryMarkWarningIssued(observer, target, 120));
+        Assert.True(journal.TryPause(observer, target, 80));
+        Assert.True(journal.TryResume(observer, target, 200));
+        Assert.True(journal.TryGet(observer, target, out var record));
+        Assert.Equal(240L, record.NextTransitionTick);
+        Assert.False(record.StealthPaused);
+    }
+
+    [Fact]
     public void InspectionHold_StartsOnceAndCompletesAfterArrival()
     {
         var journal = new LastKnownPositionJournal();
