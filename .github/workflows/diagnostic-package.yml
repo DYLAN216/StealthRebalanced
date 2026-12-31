@@ -6,6 +6,9 @@ name: Diagnostic mod package
       - feature/perception-diagnostics
       - feature/guard-last-known-position
       - feature/guard-investigation-v2
+  pull_request:
+    branches:
+      - beta
   workflow_dispatch:
 
 permissions:
