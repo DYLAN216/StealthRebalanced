@@ -216,7 +216,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     // the cap is removed as soon as it reaches the remembered area or regains sight.
                     if (record.Seen)
                     {
-                        observer.SpeedCaps.Remove("stealth.rebalanced.investigation");
+                        RestoreInvestigationSpeed(observer, record.Observer);
                     }
                     else if (_lastKnownPositions.TryGet(record.Observer, record.Target, out var lastKnown))
                     {
@@ -231,7 +231,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         }
                         else
                         {
-                            observer.SpeedCaps.Remove("stealth.rebalanced.investigation");
+                            RestoreInvestigationSpeed(observer, record.Observer);
 
                             // Once the guard reaches the last visually confirmed position, keep it
                             // there for four in-game seconds before ending this inspection phase.
