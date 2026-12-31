@@ -31,6 +31,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private readonly Dictionary<CharacterId, long> _eligibilityDiagnosticTicks = new();
     // Throttle pursuit destination refreshes per guard/player pair while the player remains visible in stealth.
     private readonly Dictionary<(LastingId Observer, LastingId Target), long> _warningApproachOrderTicks = new();
+    // Reassert dispatched investigation orders when a native guard job takes control again.
+    private readonly Dictionary<(LastingId Observer, LastingId Target), long> _investigationOrderTicks = new();
     // Deduplicates native civilian intruder alarms by the timestamp written to squad memory.
     private readonly Dictionary<(LastingId Observer, LastingId Target), double> _civilianAlarmTimes = new();
     private readonly Dictionary<LastingId, int> _civilianSpeakerCounts = new();
@@ -464,16 +466,45 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                 {
                     long searchTicks = SecondsToTicks(world, 5 + (int)((response.Observer.Value ^ response.Target.Value ^ (ulong)world.Tick) % 6));
                     _lastKnownPositions.TrySetSearchWindow(response.Observer, response.Target, world.Tick, world.Tick + searchTicks);
-                    if (!response.InvestigationIssued)
+                    response = response with { SearchStartedTick = world.Tick, SearchDeadlineTick = world.Tick + searchTicks };
+                }
+
+                // Native guard goals can reclaim control immediately after a one-shot MoveCusOrdered.
+                // Keep the guard moving toward the same last-known incident position until it arrives,
+                // but never overwrite combat and never chase the player's live position.
+                float distanceSquared = Vector3.DistanceSquared(
+                    world.Characters.Next[observerSlot].Position, response.Position);
+                if (distanceSquared > 100f && world.Tick < response.SearchDeadlineTick)
+                {
+                    var pair = (response.Observer, response.Target);
+                    long refreshTicks = SecondsToTicks(world, 1);
+                    if (!_investigationOrderTicks.TryGetValue(pair, out long lastOrderTick) ||
+                        world.Tick - lastOrderTick >= refreshTicks)
                     {
-                        var investigate = world.GiveOrder(observerId, TaskType.MoveCusOrdered, point: response.Position, queued: true);
+                        var investigate = world.GiveOrder(
+                            observerId, TaskType.MoveCusOrdered, point: response.Position, queued: false);
                         if (investigate.CanRun)
-                            _lastKnownPositions.TryMarkInvestigationIssued(response.Observer, response.Target);
+                        {
+                            _investigationOrderTicks[pair] = world.Tick;
+                            if (!response.InvestigationIssued)
+                                _lastKnownPositions.TryMarkInvestigationIssued(response.Observer, response.Target);
+                            _log($"[SR][GuardResponse][INVESTIGATE_REFRESH] observer={response.Observer.Value} target={response.Target.Value} distance={Math.Sqrt(distanceSquared):F2} result={investigate}");
+                        }
+                        else
+                        {
+                            _log($"[SR][GuardResponse][INVESTIGATE_BLOCKED] observer={response.Observer.Value} target={response.Target.Value} result={investigate}");
+                        }
                     }
                 }
-                else if (world.Tick >= response.SearchDeadlineTick)
+                else if (distanceSquared <= 100f)
+                {
+                    _investigationOrderTicks.Remove((response.Observer, response.Target));
+                }
+
+                if (world.Tick >= response.SearchDeadlineTick)
                 {
                     _lastKnownPositions.TryAbandon(response.Observer, response.Target);
+                    _investigationOrderTicks.Remove((response.Observer, response.Target));
                     _log($"[SR][GuardResponse][ABANDON] observer={response.Observer.Value} target={response.Target.Value} reason=search-timeout");
                 }
                 continue;
@@ -539,48 +570,76 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private void AlertNearbyGuards(World world, LastingId targetId, Vector3 incidentPosition)
     {
         var table = world.Characters;
-        float radiusSquared = 30f * 30f;
+        const float radius = 30f;
+        float radiusSquared = radius * radius;
+        int scanned = 0;
+        int inRadius = 0;
+        int eligible = 0;
+        int dispatched = 0;
+        int rejectedCombat = 0;
+        int rejectedRole = 0;
+        float nearestEligibleDistance = float.PositiveInfinity;
 
         for (int slot = 0; slot < table.HighWater; slot++)
         {
             var guard = table.Cold(slot);
-            if (guard is null || guard.IsPlayer || guard.InCombat)
+            if (guard is null || guard.IsPlayer)
                 continue;
+
+            scanned++;
+            if (guard.InCombat)
+            {
+                rejectedCombat++;
+                continue;
+            }
 
             Vector3 guardPosition = table.Next[slot].Position;
-            if (Vector3.DistanceSquared(guardPosition, incidentPosition) > radiusSquared)
-                continue;
-
+            float distanceSquared = Vector3.DistanceSquared(guardPosition, incidentPosition);
             if (!TownGuardEligibility.IsEligibleLocalGuard(
                     guard.Running?.Row, guard.InCombat, out _))
+            {
+                rejectedRole++;
+                continue;
+            }
+
+            float distance = MathF.Sqrt(distanceSquared);
+            if (distance < nearestEligibleDistance)
+                nearestEligibleDistance = distance;
+            if (distanceSquared > radiusSquared)
                 continue;
 
+            inRadius++;
+            eligible++;
             var guardId = table.IdOf(slot);
             var guardLastingId = EnsureLastingId(world, guardId, guard);
             if (guardLastingId.IsNone)
                 continue;
 
-            // Create a response record for the dispatched guard so the normal continuation
-            // gate recognizes MoveCusOrdered as an active response instead of restoring its job.
+            // Create a response record for the dispatched guard so MoveCusOrdered remains
+            // associated with this incident and can be refreshed if the native job reclaims control.
             _lastKnownPositions.ObserveVisual(
                 guardLastingId, targetId, world.Tick, incidentPosition, seen: true);
 
-            // This is an alarm dispatch, not a queued background task: the guard must leave
-            // its current non-combat job now. Combatants were filtered above.
             var order = world.GiveOrder(
                 guardId, TaskType.MoveCusOrdered, point: incidentPosition, queued: false);
 
             if (order.CanRun)
             {
+                dispatched++;
+                _investigationOrderTicks[(guardLastingId, targetId)] = world.Tick;
                 _lastKnownPositions.TryMarkInvestigationIssued(guardLastingId, targetId);
             }
             else
             {
                 _lastKnownPositions.TryAbandon(guardLastingId, targetId);
+                _log($"[SR][CivilianResponse][GUARD_ALERT_BLOCKED] guard={guardLastingId.Value} target={targetId.Value} result={order}");
             }
-
-            _log($"[SR][CivilianResponse][GUARD_ALERT] guard={guardLastingId.Value} target={targetId.Value} incident=({incidentPosition.X:F2},{incidentPosition.Y:F2},{incidentPosition.Z:F2}) queued=false result={order}");
         }
+
+        string nearest = float.IsPositiveInfinity(nearestEligibleDistance)
+            ? "none"
+            : nearestEligibleDistance.ToString("F2");
+        _log($"[SR][CivilianResponse][GUARD_ALERT_SCAN] target={targetId.Value} radius={radius:F1} scanned={scanned} eligibleInRadius={inRadius} dispatched={dispatched} rejectedCombat={rejectedCombat} rejectedRole={rejectedRole} nearestEligibleDistance={nearest}");
     }
 
     // Persist perception history, but never persist _investigationOriginalSpeedModes. The original
