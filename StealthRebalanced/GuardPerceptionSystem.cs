@@ -2,8 +2,10 @@ using System;
 using System.IO;
 using System.Numerics;
 using Meitou.Modding;
+using Meitou.Data.Gameplay.Ai;
 using Meitou.Simulation;
 using Meitou.Simulation.Aggro;
+using Meitou.Simulation.Dialogue;
 using Meitou.Simulation.Player;
 using StealthRebalanced.Perception;
 
@@ -16,21 +18,26 @@ namespace StealthRebalanced;
 internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateHashed
 {
     private readonly AggroSystem? _aggro;
+    private readonly DialogueSystem? _dialogue;
     private readonly Action<string> _log;
     private readonly GuardPerceptionJournal _journal = new();
+    private readonly LastKnownPositionJournal _lastKnownPositions = new();
     private long _nextSummaryTick;
     private bool _reportedMissingAggro;
 
-    public GuardPerceptionSystem(AggroSystem? aggro, Action<string> log)
+    public GuardPerceptionSystem(AggroSystem? aggro, DialogueSystem? dialogue, Action<string> log)
     {
         _aggro = aggro;
+        _dialogue = dialogue;
         _log = log;
         _log(aggro is null
             ? "[SR][Perception] Diagnostic adapter initialized, but AggroSystem was not found. Perception sampling is DISABLED."
-            : "[SR][Perception] Diagnostic adapter initialized. Read-only sampling is ACTIVE; no perception or AI values are modified.");
+            : "[SR][Perception] Guard response adapter initialized. Native perception is read-only; test orders and speech are enabled.");
     }
 
     internal GuardPerceptionJournal Journal => _journal;
+
+    internal LastKnownPositionJournal LastKnownPositions => _lastKnownPositions;
 
     /// <summary>
     /// SlowWorld is serial and runs after commit, so native exposure effects and forced notices for this tick
@@ -130,6 +137,59 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         SenseTick: senseTick,
                         SensePlace: sensePlace);
 
+                    // Only native visual evidence may refresh the LKP. Hearing, forced notices and
+                    // watcher expiry must never move a guard's remembered destination.
+                    if (record.HasSenseEntry && record.Seen && _lastKnownPositions.ObserveVisual(
+                            record.Observer, record.Target, record.SenseTick, record.SensePlace, seen: true))
+                    {
+                        _log($"[SR][Perception][LKP] observer={record.Observer.Value} target={record.Target.Value} seenTick={record.SenseTick} position=({record.SensePlace.X:F2},{record.SensePlace.Y:F2},{record.SensePlace.Z:F2})");
+                    }
+
+                    // Test response: when native sight fully spots a player, issue one ambient warning.
+                    // This is presentation only; it does not trigger a crime or arrest dialogue.
+                    if (record.Seen && record.SpotMeterFull &&
+                        _lastKnownPositions.TryGet(record.Observer, record.Target, out var warningState) &&
+                        !warningState.WarningIssued)
+                    {
+                        if (_dialogue is not null && _dialogue.Say(
+                                world,
+                                watcher.Looker,
+                                "Stop right there!",
+                                new SpeechOptions
+                                {
+                                    Seconds = 3.5f,
+                                    Interrupting = true,
+                                    Logged = true,
+                                    Facing = targetId,
+                                    OnlyWhenFree = true
+                                }))
+                        {
+                            _lastKnownPositions.TryMarkWarningIssued(record.Observer, record.Target);
+                            _log($"[SR][GuardResponse][WARNING] observer={record.Observer.Value} target={record.Target.Value} text=Stop right there!");
+                        }
+                    }
+
+                    // Once visual contact is gone, send one standard move order to the last visual
+                    // position. The player is never used as a live destination after sight is lost.
+                    if (!record.Seen &&
+                        _lastKnownPositions.TryGet(record.Observer, record.Target, out var lastKnown) &&
+                        !lastKnown.InvestigationIssued)
+                    {
+                        var order = world.GiveOrder(
+                            watcher.Looker,
+                            TaskType.MoveCusOrdered,
+                            point: lastKnown.Position);
+                        if (order.ToString() == "Run")
+                        {
+                            _lastKnownPositions.TryMarkInvestigationIssued(record.Observer, record.Target);
+                            _log($"[SR][GuardResponse][INVESTIGATE] observer={record.Observer.Value} target={record.Target.Value} lastKnown=({lastKnown.Position.X:F2},{lastKnown.Position.Y:F2},{lastKnown.Position.Z:F2}) result={order}");
+                        }
+                        else
+                        {
+                            _log($"[SR][GuardResponse][ORDER_BLOCKED] observer={record.Observer.Value} target={record.Target.Value} result={order}");
+                        }
+                    }
+
                     bool existed = _journal.TryGet(record.Observer, record.Target, out var previous);
                     if (!_journal.Observe(record))
                         continue;
@@ -170,15 +230,24 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
         }
     }
 
-    public void Write(Stream stream) => _journal.Write(stream);
+    public void Write(Stream stream)
+    {
+        _journal.Write(stream);
+        _lastKnownPositions.Write(stream);
+    }
 
     public void Read(Stream stream)
     {
         _journal.Read(stream);
-        _log($"[SR][Perception][LOAD] restoredPairs={_journal.Count}");
+        _lastKnownPositions.Read(stream);
+        _log($"[SR][Perception][LOAD] restoredPairs={_journal.Count} restoredLkp={_lastKnownPositions.Count}");
     }
 
-    public void Hash(ref StateHasher hasher) => _journal.Hash(ref hasher);
+    public void Hash(ref StateHasher hasher)
+    {
+        _journal.Hash(ref hasher);
+        _lastKnownPositions.Hash(ref hasher);
+    }
 
     private static LastingId EnsureLastingId(World world, CharacterId character, CharacterCold cold)
     {
