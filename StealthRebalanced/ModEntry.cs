@@ -39,5 +39,4 @@ public sealed class StealthRebalancedSettings
     [Setting("Exempt alarm faction IDs (comma-separated)")] 
     public string ExemptAlarmFactionIds { get; set; } = ""; 
 
-    internal Action<string>? Log { get; set; }
 }
