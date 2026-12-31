@@ -140,17 +140,49 @@ public sealed class LastKnownPositionJournalTests
 public sealed class TownGuardEligibilityTests
 {
     [Theory]
-    [InlineData(true, false, 4, 4, 9, true)]
-    [InlineData(false, false, 4, 4, 9, false)]
-    [InlineData(true, true, 4, 4, 9, false)]
-    [InlineData(true, false, 5, 4, 9, false)]
-    [InlineData(true, false, 9, 4, 9, false)]
-    [InlineData(true, false, -1, 4, 9, false)]
-    [InlineData(true, false, 4, -1, 9, false)]
-    public void EligibilityRequiresLocalGuardAndExcludesShinobi(
-        bool guarding, bool inCombat, int characterFaction, int townFaction, int shinobiFaction, bool expected)
+    [InlineData(38)]
+    [InlineData(45)]
+    [InlineData(49)]
+    [InlineData(149)]
+    [InlineData(157)]
+    [InlineData(180)]
+    [InlineData(222)]
+    [InlineData(234)]
+    [InlineData(268)]
+    public void RecognizesNativeGuardJobRows(int row)
     {
+        Assert.True(TownGuardEligibility.IsGuardJob((Meitou.Data.Gameplay.Ai.TaskType)row));
+    }
+
+    [Theory]
+    [InlineData(22)]
+    [InlineData(20)]
+    [InlineData(43)]
+    public void RejectsNonGuardJobRows(int row)
+    {
+        Assert.False(TownGuardEligibility.IsGuardJob((Meitou.Data.Gameplay.Ai.TaskType)row));
+    }
+
+    [Theory]
+    [InlineData(38, false, 4, 4, 9, true)]
+    [InlineData(157, false, 4, 4, 9, true)]
+    [InlineData(180, false, 4, 4, 9, true)]
+    [InlineData(268, false, 4, 4, 9, true)]
+    [InlineData(22, false, 4, 4, 9, false)]
+    [InlineData(38, true, 4, 4, 9, false)]
+    [InlineData(38, false, 5, 4, 9, false)]
+    [InlineData(38, false, 9, 4, 9, false)]
+    [InlineData(38, false, -1, 4, 9, false)]
+    [InlineData(38, false, 4, -1, 9, false)]
+    [InlineData(-1, false, 4, 4, 9, false)]
+    public void EligibilityUsesGuardJobAndFactionContext(
+        int runningRow, bool inCombat, int characterFaction, int townFaction, int shinobiFaction, bool expected)
+    {
+        Meitou.Data.Gameplay.Ai.TaskType? row = runningRow < 0
+            ? null
+            : (Meitou.Data.Gameplay.Ai.TaskType)runningRow;
+
         Assert.Equal(expected, TownGuardEligibility.IsEligibleLocalGuard(
-            characterFaction, guarding, inCombat, townFaction, shinobiFaction));
+            characterFaction, row, inCombat, townFaction, shinobiFaction, out _));
     }
 }
