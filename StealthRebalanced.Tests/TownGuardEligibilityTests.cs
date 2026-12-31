@@ -6,9 +6,6 @@ namespace StealthRebalanced.Tests;
 
 public sealed class TownGuardEligibilityTests
 {
-    private const int TownFaction = 22;
-    private const int ShinobiFaction = 7;
-
     [Theory]
     [InlineData(TaskType.Patrol)]
     [InlineData(TaskType.PatrolTown)]
@@ -18,7 +15,7 @@ public sealed class TownGuardEligibilityTests
     public void RecognizesLocalGuardJobs(TaskType job)
     {
         Assert.True(TownGuardEligibility.IsEligibleLocalGuard(
-            TownFaction, job, inCombat: false, TownFaction, ShinobiFaction, out var reason));
+            job, inCombat: false, out var reason));
         Assert.Equal("GuardJobRole", reason);
     }
 
@@ -103,7 +100,7 @@ public sealed class TownGuardEligibilityTests
     public void GuardRoleDoesNotDependOnTownOrFaction(int characterFaction, int townFaction)
     {
         Assert.True(TownGuardEligibility.IsEligibleLocalGuard(
-            characterFaction, TaskType.Patrol, inCombat: false, townFaction, ShinobiFaction, out var reason));
+            TaskType.Patrol, inCombat: false, out var reason));
         Assert.Equal("GuardJobRole", reason);
     }
 
@@ -111,7 +108,7 @@ public sealed class TownGuardEligibilityTests
     public void CombatantCannotBeSelectedAsLocalGuard()
     {
         Assert.False(TownGuardEligibility.IsEligibleLocalGuard(
-            TownFaction, TaskType.Patrol, inCombat: true, TownFaction, ShinobiFaction, out var reason));
+            TaskType.Patrol, inCombat: true, out var reason));
         Assert.Equal("InCombat", reason);
     }
 }
