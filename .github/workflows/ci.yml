@@ -7,11 +7,13 @@ name: CI
     - main
     - release
     - diagnostic/guard-town-eligibility
+    - feature/local-town-guard-eligibility
   push:
     branches:
     - beta
     - main
     - release
+    - diagnostic/guard-town-eligibility
 permissions:
   contents: read
 concurrency:
