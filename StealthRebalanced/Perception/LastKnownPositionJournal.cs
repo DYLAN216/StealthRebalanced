@@ -220,7 +220,8 @@ public sealed class LastKnownPositionJournal
             long nextTransition = version >= 6 ? r.ReadInt64() : -1;
             long searchStart = version >= 6 ? r.ReadInt64() : -1;
             long searchDeadline = version >= 6 ? r.ReadInt64() : -1;
-            bool paused = version >= 6 && r.ReadBoolean();\n            long pauseStarted = version >= 7 ? r.ReadInt64() : -1;
+            bool paused = version >= 6 && r.ReadBoolean();
+            long pauseStarted = version >= 7 ? r.ReadInt64() : -1;
             var item = new LastKnownPositionRecord(observer, target, seenTick, position, investigation, warning,
                 inspectionTick, inspectionDone, warningCount, sightLost, attack, nextTransition, searchStart, searchDeadline, paused, pauseStarted);
             if (observer.IsNone || target.IsNone || seenTick < 0 || warningCount is < 0 or > 3 ||
