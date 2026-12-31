@@ -496,9 +496,10 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
             if (response.WarningCount < 3)
             {
                 if (response.NextTransitionTick >= 0 && world.Tick < response.NextTransitionTick) continue;
+                int speakers = 0;
                 if (isCivilian && response.WarningCount == 0)
                 {
-                    _civilianSpeakerCounts.TryGetValue(response.Target, out int speakers);
+                    _civilianSpeakerCounts.TryGetValue(response.Target, out speakers);
                     if (speakers >= 3) { _lastKnownPositions.TryAbandon(response.Observer, response.Target); continue; }
                 }
 
