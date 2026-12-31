@@ -248,15 +248,18 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         (currentWarningCount == 0 ||
                          (_lastKnownPositions.TryGet(record.Observer, record.Target, out var approachState) &&
                           approachState.SightLostAfterWarning));
-                    if (eligibleLocalGuard && record.HasSenseEntry && record.Seen && waitingForWarning &&
-                        runningRow != TaskType.MoveCusOrdered)
+                    // Keep ownership of the approach order while visual contact is maintained.
+                    // Native guard goals may reclaim Running.Row between samples, so refresh even
+                    // when the current row still says MoveCusOrdered. Use the latest player position
+                    // at a restrained cadence instead of alternating with the native static-guard goal.
+                    if (eligibleLocalGuard && record.HasSenseEntry && record.Seen && waitingForWarning)
                     {
                         Vector3 playerPosition = table.Next[targetSlot].Position;
                         float distanceSquared = Vector3.DistanceSquared(observerPosition, playerPosition);
                         const float warningDistance = 4.0f;
                         if (distanceSquared > warningDistance * warningDistance)
                         {
-                            long refreshInterval = Math.Max(1L, (long)Math.Ceiling(1.0 / Math.Max(0.001f, world.TickSeconds)));
+                            long refreshInterval = Math.Max(1L, (long)Math.Ceiling(0.5 / Math.Max(0.001f, world.TickSeconds)));
                             var pair = (record.Observer, record.Target);
                             if (!_warningApproachOrderTicks.TryGetValue(pair, out long lastOrderTick) ||
                                 world.Tick - lastOrderTick >= refreshInterval)
@@ -264,15 +267,16 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                                 var approach = world.GiveOrder(
                                     watcher.Looker,
                                     TaskType.MoveCusOrdered,
-                                    point: playerPosition);
+                                    point: playerPosition,
+                                    queued: false);
                                 if (approach.CanRun)
                                 {
                                     _warningApproachOrderTicks[pair] = world.Tick;
-                                    _log($"[SR][GuardResponse][APPROACH_FOR_WARNING] observer={record.Observer.Value} target={record.Target.Value} distance={Math.Sqrt(distanceSquared):F2} destination=({playerPosition.X:F2},{playerPosition.Y:F2},{playerPosition.Z:F2}) result={approach}");
+                                    _log($"[SR][GuardResponse][APPROACH_REFRESH] observer={record.Observer.Value} target={record.Target.Value} distance={Math.Sqrt(distanceSquared):F2} destination=({playerPosition.X:F2},{playerPosition.Y:F2},{playerPosition.Z:F2}) runningRow={runningRow?.ToString() ?? "None"} result={approach}");
                                 }
                                 else
                                 {
-                                    _log($"[SR][GuardResponse][APPROACH_BLOCKED] observer={record.Observer.Value} target={record.Target.Value} result={approach}");
+                                    _log($"[SR][GuardResponse][APPROACH_BLOCKED] observer={record.Observer.Value} target={record.Target.Value} runningRow={runningRow?.ToString() ?? "None"} result={approach}");
                                 }
                             }
                         }
