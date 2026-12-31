@@ -130,7 +130,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         world.Tick - lastEligibilityLogTick >= 120)
                     {
                         _eligibilityDiagnosticTicks[diagnosticObserver] = world.Tick;
-                        _log($"[SR][GuardEligibility][SAMPLE] tick={world.Tick} observer={watcher.Looker.Value} target={targetId.Value} position=({observerPosition.X:F2},{observerPosition.Y:F2},{observerPosition.Z:F2}) characterFaction={observer.Faction} guarding={observer.Guarding} inCombat={observer.InCombat} townId={observerTown} townFaction={observerTownFaction} shinobiFaction={_shinobiFaction} eligible={eligibleLocalGuard} reason={eligibilityReason}");
+                        _log($"[SR][GuardEligibility][SAMPLE] tick={world.Tick} observer={watcher.Looker} target={targetId} position=({observerPosition.X:F2},{observerPosition.Y:F2},{observerPosition.Z:F2}) characterFaction={observer.Faction} guarding={observer.Guarding} inCombat={observer.InCombat} townId={observerTown} townFaction={observerTownFaction} shinobiFaction={_shinobiFaction} eligible={eligibleLocalGuard} reason={eligibilityReason}");
                     }
 
                     if (!eligibleLocalGuard)
