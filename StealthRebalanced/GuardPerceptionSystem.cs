@@ -18,6 +18,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private readonly AggroSystem? _aggro;
     private readonly Action<string> _log;
     private readonly GuardPerceptionJournal _journal = new();
+    private readonly LastKnownPositionJournal _lastKnownPositions = new();
     private long _nextSummaryTick;
     private bool _reportedMissingAggro;
 
@@ -31,6 +32,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     }
 
     internal GuardPerceptionJournal Journal => _journal;
+
+    internal LastKnownPositionJournal LastKnownPositions => _lastKnownPositions;
 
     /// <summary>
     /// SlowWorld is serial and runs after commit, so native exposure effects and forced notices for this tick
@@ -130,6 +133,14 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         SenseTick: senseTick,
                         SensePlace: sensePlace);
 
+                    // Only native visual evidence may refresh the LKP. Hearing, forced notices and
+                    // watcher expiry must never move a guard's remembered destination.
+                    if (record.HasSenseEntry && record.Seen && _lastKnownPositions.ObserveVisual(
+                            record.Observer, record.Target, record.SenseTick, record.SensePlace, seen: true))
+                    {
+                        _log($"[SR][Perception][LKP] observer={record.Observer.Value} target={record.Target.Value} seenTick={record.SenseTick} position=({record.SensePlace.X:F2},{record.SensePlace.Y:F2},{record.SensePlace.Z:F2})");
+                    }
+
                     bool existed = _journal.TryGet(record.Observer, record.Target, out var previous);
                     if (!_journal.Observe(record))
                         continue;
@@ -170,15 +181,24 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
         }
     }
 
-    public void Write(Stream stream) => _journal.Write(stream);
+    public void Write(Stream stream)
+    {
+        _journal.Write(stream);
+        _lastKnownPositions.Write(stream);
+    }
 
     public void Read(Stream stream)
     {
         _journal.Read(stream);
-        _log($"[SR][Perception][LOAD] restoredPairs={_journal.Count}");
+        _lastKnownPositions.Read(stream);
+        _log($"[SR][Perception][LOAD] restoredPairs={_journal.Count} restoredLkp={_lastKnownPositions.Count}");
     }
 
-    public void Hash(ref StateHasher hasher) => _journal.Hash(ref hasher);
+    public void Hash(ref StateHasher hasher)
+    {
+        _journal.Hash(ref hasher);
+        _lastKnownPositions.Hash(ref hasher);
+    }
 
     private static LastingId EnsureLastingId(World world, CharacterId character, CharacterCold cold)
     {
