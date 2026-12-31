@@ -1,0 +1,58 @@
+name: Diagnostic mod package
+
+'on':
+  push:
+    branches:
+      - feature/perception-diagnostics
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Set up .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build and deploy mod to staging folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          mods="$RUNNER_TEMP/mods"
+          mkdir -p "$mods"
+          dotnet build Play/Play.csproj -p:KenshiModsDir="$mods/"
+
+      - name: Validate installable mod files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mod="$RUNNER_TEMP/mods/StealthRebalanced"
+          test -s "$mod/StealthRebalanced.dll"
+          test -s "$mod/meitou.json"
+          test -f "$mod/StealthRebalanced.mod"
+          mkdir -p "$RUNNER_TEMP/package"
+          cp "$mod/StealthRebalanced.dll" "$mod/meitou.json" "$mod/StealthRebalanced.mod" "$RUNNER_TEMP/package/"
+          if [ -f "$mod/StealthRebalanced.pdb" ]; then
+            cp "$mod/StealthRebalanced.pdb" "$RUNNER_TEMP/package/"
+          fi
+          cd "$RUNNER_TEMP"
+          zip -r StealthRebalanced-Perception-Diagnostics.zip package
+
+      - name: Upload installable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: StealthRebalanced-Perception-Diagnostics
+          path: ${{ runner.temp }}/StealthRebalanced-Perception-Diagnostics.zip
+          if-no-files-found: error
+          retention-days: 14
