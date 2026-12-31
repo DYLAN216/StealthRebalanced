@@ -170,23 +170,36 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     }
 
                     // Once visual contact is gone, send one standard move order to the last visual
-                    // position. The player is never used as a live destination after sight is lost.
-                    if (!record.Seen &&
-                        _lastKnownPositions.TryGet(record.Observer, record.Target, out var lastKnown) &&
-                        !lastKnown.InvestigationIssued)
+                    // position. While the guard is still travelling, cap its walk at a brisk pursuit pace;
+                    // the cap is removed as soon as it reaches the remembered area or regains sight.
+                    if (record.Seen)
                     {
-                        var order = world.GiveOrder(
-                            watcher.Looker,
-                            TaskType.MoveCusOrdered,
-                            point: lastKnown.Position);
-                        if (order.CanRun)
-                        {
-                            _lastKnownPositions.TryMarkInvestigationIssued(record.Observer, record.Target);
-                            _log($"[SR][GuardResponse][INVESTIGATE] observer={record.Observer.Value} target={record.Target.Value} lastKnown=({lastKnown.Position.X:F2},{lastKnown.Position.Y:F2},{lastKnown.Position.Z:F2}) result={order}");
-                        }
+                        observer.SpeedCaps.Remove("stealth.rebalanced.investigation");
+                    }
+                    else if (_lastKnownPositions.TryGet(record.Observer, record.Target, out var lastKnown))
+                    {
+                        var guardPosition = table.Next[observerSlot].Position;
+                        float distanceSquared = Vector3.DistanceSquared(guardPosition, lastKnown.Position);
+                        if (distanceSquared > 100f)
+                            observer.SpeedCaps.Set("stealth.rebalanced.investigation", 6.0f);
                         else
+                            observer.SpeedCaps.Remove("stealth.rebalanced.investigation");
+
+                        if (!lastKnown.InvestigationIssued)
                         {
-                            _log($"[SR][GuardResponse][ORDER_BLOCKED] observer={record.Observer.Value} target={record.Target.Value} result={order}");
+                            var order = world.GiveOrder(
+                                watcher.Looker,
+                                TaskType.MoveCusOrdered,
+                                point: lastKnown.Position);
+                            if (order.CanRun)
+                            {
+                                _lastKnownPositions.TryMarkInvestigationIssued(record.Observer, record.Target);
+                                _log($"[SR][GuardResponse][INVESTIGATE] observer={record.Observer.Value} target={record.Target.Value} lastKnown=({lastKnown.Position.X:F2},{lastKnown.Position.Y:F2},{lastKnown.Position.Z:F2}) result={order}");
+                            }
+                            else
+                            {
+                                _log($"[SR][GuardResponse][ORDER_BLOCKED] observer={record.Observer.Value} target={record.Target.Value} result={order}");
+                            }
                         }
                     }
 
