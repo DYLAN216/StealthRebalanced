@@ -252,6 +252,46 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
             _log("[SR][Perception][ERROR] AggroSystem unavailable. No perception samples can be collected.");
         }
 
+        // Continue the inspection timer even after Meitou expires the temporary watcher entry.
+        // The journal is bounded (256 pairs), so this does not scan the world or query player position.
+        var lkpRecords = _lastKnownPositions.Records;
+        for (int i = 0; i < lkpRecords.Count; i++)
+        {
+            var lkp = lkpRecords[i];
+            if (!lkp.InvestigationIssued || lkp.InspectionCompleted)
+                continue;
+
+            var guardId = world.LastingIds.Find(lkp.Observer);
+            if (guardId.IsNone || !world.Characters.TryResolveNext(guardId, out int guardSlot))
+                continue;
+
+            var guard = world.Characters.Cold(guardSlot);
+            if (guard is null || guard.IsPlayer || guard.InCombat)
+            {
+                guard?.SpeedCaps.Remove("stealth.rebalanced.investigation");
+                continue;
+            }
+
+            float distanceSquared = Vector3.DistanceSquared(world.Characters.Next[guardSlot].Position, lkp.Position);
+            if (distanceSquared > 100f)
+                continue;
+
+            guard.SpeedCaps.Remove("stealth.rebalanced.investigation");
+            if (lkp.InspectionStartedTick < 0)
+            {
+                _lastKnownPositions.TryStartInspection(lkp.Observer, lkp.Target, world.Tick);
+                _log($"[SR][GuardResponse][INSPECT_START] observer={lkp.Observer.Value} target={lkp.Target.Value} tick={world.Tick} durationSeconds=4");
+                continue;
+            }
+
+            long inspectionTicks = Math.Max(1L, (long)Math.Ceiling(4.0 / Math.Max(0.001f, world.TickSeconds)));
+            if (world.Tick - lkp.InspectionStartedTick >= inspectionTicks &&
+                _lastKnownPositions.TryCompleteInspection(lkp.Observer, lkp.Target))
+            {
+                _log($"[SR][GuardResponse][INSPECT_COMPLETE] observer={lkp.Observer.Value} target={lkp.Target.Value} tick={world.Tick}");
+            }
+        }
+
         int beforeExpire = _journal.Count;
         _journal.Expire(world.Tick, maxAgeTicks);
         int expired = beforeExpire - _journal.Count;
