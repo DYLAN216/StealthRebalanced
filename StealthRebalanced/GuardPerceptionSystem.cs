@@ -181,11 +181,36 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         var guardPosition = table.Next[observerSlot].Position;
                         float distanceSquared = Vector3.DistanceSquared(guardPosition, lastKnown.Position);
                         if (distanceSquared > 100f)
+                        {
                             observer.SpeedCaps.Set("stealth.rebalanced.investigation", 6.0f);
+                        }
                         else
+                        {
                             observer.SpeedCaps.Remove("stealth.rebalanced.investigation");
 
-                        if (!lastKnown.InvestigationIssued)
+                            // Once the guard reaches the last visually confirmed position, keep it
+                            // there for four in-game seconds before ending this inspection phase.
+                            // The destination remains the stored LKP; current player position is never read.
+                            if (lastKnown.InvestigationIssued && !lastKnown.InspectionCompleted)
+                            {
+                                if (lastKnown.InspectionStartedTick < 0)
+                                {
+                                    _lastKnownPositions.TryStartInspection(record.Observer, record.Target, world.Tick);
+                                    _log($"[SR][GuardResponse][INSPECT_START] observer={record.Observer.Value} target={record.Target.Value} tick={world.Tick} durationSeconds=4");
+                                }
+                                else
+                                {
+                                    long inspectionTicks = Math.Max(1L, (long)Math.Ceiling(4.0 / Math.Max(0.001f, world.TickSeconds)));
+                                    if (world.Tick - lastKnown.InspectionStartedTick >= inspectionTicks &&
+                                        _lastKnownPositions.TryCompleteInspection(record.Observer, record.Target))
+                                    {
+                                        _log($"[SR][GuardResponse][INSPECT_COMPLETE] observer={record.Observer.Value} target={record.Target.Value} tick={world.Tick}");
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!lastKnown.InvestigationIssued && !lastKnown.InspectionCompleted)
                         {
                             var order = world.GiveOrder(
                                 watcher.Looker,
