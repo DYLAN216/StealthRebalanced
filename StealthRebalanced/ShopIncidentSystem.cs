@@ -93,13 +93,16 @@ internal sealed class ShopIncidentSystem :
                 int guardTown = _population.TownAt(guardPosition);
                 int guardTownFaction = _population.FactionOfSite(guardTown);
                 if (!TownGuardEligibility.IsEligibleLocalGuard(
-                        guard.Faction, guard.Guarding, guard.InCombat, guardTownFaction, _shinobiFaction))
+                        guard.Faction, guard.Running?.Row, guard.InCombat,
+                        guardTownFaction, _shinobiFaction, out _))
                     continue;
                 if (Vector3.DistanceSquared(guardPosition, incidentPosition) > radiusSquared)
                     continue;
 
                 var guardId = table.IdOf(guardSlot);
-                var order = world.GiveOrder(guardId, TaskType.MoveCusOrdered, point: incidentPosition);
+                // Preserve any current combat order; the response movement must not
+                // replace a focused attack or other active player order.
+                var order = world.GiveOrder(guardId, TaskType.MoveCusOrdered, point: incidentPosition, queued: true);
 
             }
         }

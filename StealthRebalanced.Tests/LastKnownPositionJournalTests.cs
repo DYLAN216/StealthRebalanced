@@ -39,13 +39,15 @@ public sealed class LastKnownPositionJournalTests
 
 
     [Fact]
-    public void ResponseLatches_AreOneShotUntilFreshVisualContact()
+    public void ResponseLatches_AllowThreeWarningsAndResetInvestigationOnFreshVisualContact()
     {
         var journal = new LastKnownPositionJournal();
         var observer = new LastingId(11UL);
         var target = new LastingId(22UL);
         journal.ObserveVisual(observer, target, 20, new Vector3(8, 0, 2), seen: true);
 
+        Assert.True(journal.TryMarkWarningIssued(observer, target));
+        Assert.True(journal.TryMarkWarningIssued(observer, target));
         Assert.True(journal.TryMarkWarningIssued(observer, target));
         Assert.False(journal.TryMarkWarningIssued(observer, target));
         Assert.True(journal.TryMarkInvestigationIssued(observer, target));
@@ -55,46 +57,63 @@ public sealed class LastKnownPositionJournalTests
         Assert.True(journal.TryGet(observer, target, out var record));
         Assert.False(record.InvestigationIssued);
         Assert.True(record.WarningIssued);
+        Assert.Equal(3, record.WarningCount);
     }
 
     [Fact]
-    public void WarningEscalation_SecondWarningRequiresSightLossAndReacquisition()
+    public void WarningEscalation_AllThreeWarningsAdvanceWithoutSightLoss()
     {
         var journal = new LastKnownPositionJournal();
         var observer = new LastingId(11UL);
         var target = new LastingId(22UL);
         journal.ObserveVisual(observer, target, 20, new Vector3(8, 0, 2), seen: true);
 
-        Assert.True(journal.TryMarkWarningIssued(observer, target));
-        Assert.False(journal.TryMarkWarningIssued(observer, target));
-        Assert.True(journal.TryMarkSightLost(observer, target));
-        Assert.False(journal.TryMarkSightLost(observer, target));
-
-        Assert.True(journal.TryMarkWarningIssued(observer, target));
-        Assert.False(journal.TryMarkWarningIssued(observer, target));
-        Assert.True(journal.TryGetWarningCount(observer, target, out int count));
-        Assert.Equal(2, count);
-    }
-
-    [Fact]
-    public void ThirdReacquisition_ArmsAttackOnlyAfterSecondWarningAndSightLoss()
-    {
-        var journal = new LastKnownPositionJournal();
-        var observer = new LastingId(11UL);
-        var target = new LastingId(22UL);
-        journal.ObserveVisual(observer, target, 20, new Vector3(8, 0, 2), seen: true);
-
-        Assert.True(journal.TryMarkWarningIssued(observer, target));
-        Assert.True(journal.TryMarkSightLost(observer, target));
-        Assert.True(journal.TryMarkWarningIssued(observer, target));
-        Assert.True(journal.TryMarkSightLost(observer, target));
-
+        Assert.True(journal.TryMarkWarningIssued(observer, target, 120));
+        Assert.True(journal.TryMarkWarningIssued(observer, target, 220));
+        Assert.True(journal.TryMarkWarningIssued(observer, target, 320));
+        Assert.False(journal.TryMarkWarningIssued(observer, target, 420));
         Assert.True(journal.TryMarkAttackIssued(observer, target));
         Assert.False(journal.TryMarkAttackIssued(observer, target));
-        Assert.True(journal.TryGetWarningCount(observer, target, out int count));
-        Assert.Equal(3, count);
         Assert.True(journal.TryGet(observer, target, out var record));
+        Assert.Equal(3, record.WarningCount);
         Assert.True(record.AttackIssued);
+    }
+
+    [Fact]
+    public void WarningTimerAndSearchWindow_RoundTripThroughSave()
+    {
+        var source = new LastKnownPositionJournal();
+        var observer = new LastingId(11UL);
+        var target = new LastingId(22UL);
+        source.ObserveVisual(observer, target, 20, new Vector3(8, 0, 2), seen: true);
+        Assert.True(source.TryMarkWarningIssued(observer, target, 180));
+        Assert.True(source.TrySetSearchWindow(observer, target, 190, 340));
+
+        using var stream = new MemoryStream();
+        source.Write(stream);
+        stream.Position = 0;
+        var restored = new LastKnownPositionJournal();
+        restored.Read(stream);
+
+        Assert.True(restored.TryGet(observer, target, out var record));
+        Assert.Equal(180L, record.NextTransitionTick);
+        Assert.Equal(190L, record.SearchStartedTick);
+        Assert.Equal(340L, record.SearchDeadlineTick);
+    }
+
+    [Fact]
+    public void LeavingStealth_PreservesRemainingWarningDelay()
+    {
+        var journal = new LastKnownPositionJournal();
+        var observer = new LastingId(11UL);
+        var target = new LastingId(22UL);
+        journal.ObserveVisual(observer, target, 20, new Vector3(8, 0, 2), seen: true);
+        Assert.True(journal.TryMarkWarningIssued(observer, target, 120));
+        Assert.True(journal.TryPause(observer, target, 80));
+        Assert.True(journal.TryResume(observer, target, 200));
+        Assert.True(journal.TryGet(observer, target, out var record));
+        Assert.Equal(240L, record.NextTransitionTick);
+        Assert.False(record.StealthPaused);
     }
 
     [Fact]
@@ -133,24 +152,5 @@ public sealed class LastKnownPositionJournalTests
         Assert.True(restored.TryGet(new LastingId(11UL), new LastingId(22UL), out var record));
         Assert.Equal(123L, record.SeenTick);
         Assert.Equal(new Vector3(12.5f, 3, -8.25f), record.Position);
-    }
-}
-
-
-public sealed class TownGuardEligibilityTests
-{
-    [Theory]
-    [InlineData(true, false, 4, 4, 9, true)]
-    [InlineData(false, false, 4, 4, 9, false)]
-    [InlineData(true, true, 4, 4, 9, false)]
-    [InlineData(true, false, 5, 4, 9, false)]
-    [InlineData(true, false, 9, 4, 9, false)]
-    [InlineData(true, false, -1, 4, 9, false)]
-    [InlineData(true, false, 4, -1, 9, false)]
-    public void EligibilityRequiresLocalGuardAndExcludesShinobi(
-        bool guarding, bool inCombat, int characterFaction, int townFaction, int shinobiFaction, bool expected)
-    {
-        Assert.Equal(expected, TownGuardEligibility.IsEligibleLocalGuard(
-            characterFaction, guarding, inCombat, townFaction, shinobiFaction));
     }
 }

@@ -57,13 +57,21 @@ For Stealth Rebalanced, the practical contract is:
 - `SenseBlock` has a 40-entry cap. A missing entry is not a reliable negative result in a crowded scene.
 - The exact numeric spot-meter progress is private to `AggroSystem`; the public surface supplies the exposure level and the `Spotted` boolean.
 
+### Native civilian intruder alarm bridge
+
+Meitou v0.57.0's native `SightCrimes.Intruder` path fires dialogue event 17 (`INTRUDER_FOUND`) and, when the witness has a squad, writes `MemoryTag.Intruder` to that squad's memory for the target. The Stealth Rebalanced response adapter uses this specific native memory mark as the alarm signal for a positively classified local civilian job. It does not treat generic `Noticed`/`Detected` exposure as an alarm.
+
+When a fresh event-17 memory mark is observed (within the native four-second watcher window), the adapter calls `AlertNearbyGuards` at the civilian's position. That method only orders nearby eligible local guards (30 world units, matching town faction and guard-job allow-list) to move to the incident position. The civilian's native dialogue event remains responsible for its own speech and any alarm action configured in the dialogue data. Civilians do not receive the mod's staged guard-warning phrases.
+
+This bridge depends on the native event-17 memory write, not on parsing dialogue text or guessing which line was selected. A witness without a squad cannot provide this memory signal and is intentionally not promoted by generic perception alone.
+
 ### Adapter implemented in this repository
 
 `GuardPerceptionSystem` is anchored at `SystemAnchor.End` and reads in serial `SlowWorld`, after commit and all standard systems. It scans only player-side characters and each character's short watcher list; it does not sweep all NPCs, inventories or world objects.
 
 It stores the latest record for each observer-target pair, keyed by `LastingId`, with the native exposure, faction IDs, sense-entry presence/fade/seen/heard values, sense tick/place and spot-meter-full flag. The journal is bounded to 256 pairs, expires records outside the same native four-second window, participates in state hashing and persists without world-local `CharacterId` values.
 
-The adapter is deliberately read-only. It does not yet decide whether an observer is a shop guard, whether the player is trespassing, whether a detected character is an intruder, or what response AI should take. The `Detected` source remains ambiguous when the native forced-notice path and spot-meter path overlap.
+The adapter does not modify or reimplement native perception. The response layer classifies local guards using the active AI job row plus the observer faction matching `PopulationData.FactionOfSite(PopulationData.TownAt(position))`. For a previously eligible guard/player pair, a recent last-known-position record permits the system to retain eligibility while the mod's own `MoveCusOrdered` approach order replaces the native guard job row. This continuation is scoped to that recorded pair and the native watcher window; `MoveCusOrdered` alone never makes an NPC a guard. Civilians, visitors, unknown jobs, Shinobi and combatants remain excluded from guard orders. The `Detected` source remains ambiguous when the native forced-notice path and spot-meter path overlap.
 
 ## Remaining gaps that still block parts of runtime implementation
 
