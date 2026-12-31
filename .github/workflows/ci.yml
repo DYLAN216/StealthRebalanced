@@ -6,6 +6,7 @@ name: CI
     - beta
     - main
     - release
+    - diagnostic/guard-town-eligibility
   push:
     branches:
     - beta
