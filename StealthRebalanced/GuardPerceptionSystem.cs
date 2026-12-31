@@ -115,9 +115,33 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     int observerTown = _population.TownAt(observerPosition);
                     int observerTownFaction = _population.FactionOfSite(observerTown);
                     var runningRow = observer.Running?.Row;
+                    var observerLastingId = EnsureLastingId(world, watcher.Looker, observer);
+                    if (observerLastingId.IsNone)
+                    {
+                        missingLastingIds++;
+                        continue;
+                    }
+
                     bool eligibleLocalGuard = TownGuardEligibility.IsEligibleLocalGuard(
                         observer.Faction, runningRow, observer.InCombat,
                         observerTownFaction, _shinobiFaction, out string eligibilityReason);
+
+                    // MoveCusOrdered is not a guard job. Accept it only as a continuation of a
+                    // recently observed, already-qualified guard/player response pair. This keeps
+                    // the guard eligible while its own approach order replaces the native job row,
+                    // without promoting civilians, visitors or unrelated movers.
+                    if (!eligibleLocalGuard &&
+                        eligibilityReason == "NotGuardJob" &&
+                        runningRow == TaskType.MoveCusOrdered &&
+                        _lastKnownPositions.TryGet(observerLastingId, targetLastingId, out var activeResponse) &&
+                        world.Tick >= activeResponse.SeenTick &&
+                        world.Tick - activeResponse.SeenTick <= maxAgeTicks &&
+                        activeResponse.WarningCount < 3 &&
+                        !activeResponse.AttackIssued)
+                    {
+                        eligibleLocalGuard = true;
+                        eligibilityReason = "ActiveGuardResponse";
+                    }
 
                     var diagnosticObserver = watcher.Looker;
                     if (!_eligibilityDiagnosticTicks.TryGetValue(diagnosticObserver, out long lastEligibilityLogTick) ||
@@ -231,13 +255,6 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                             senseTick = entry.Tick;
                             sensePlace = entry.Place;
                         }
-                    }
-
-                    var observerLastingId = EnsureLastingId(world, watcher.Looker, observer);
-                    if (observerLastingId.IsNone)
-                    {
-                        missingLastingIds++;
-                        continue;
                     }
 
                     var record = new GuardPerceptionRecord(
