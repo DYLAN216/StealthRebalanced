@@ -1,4 +1,6 @@
 using Meitou.Data.Gameplay.Ai;
+using Meitou.Simulation;
+using StealthRebalanced.Perception;
 
 namespace StealthRebalanced.Tests;
 
@@ -50,6 +52,37 @@ public sealed class TownGuardEligibilityTests
     {
         Assert.True(TownGuardEligibility.IsGuardJob(TaskType.Patrol));
         Assert.False(TownGuardEligibility.IsLocalCivilianJob(TaskType.Patrol));
+    }
+
+
+    [Fact]
+    public void MoveOrderContinuesOnlyARecentRecordedGuardResponse()
+    {
+        var response = new LastKnownPositionRecord(
+            new LastingId(11UL), new LastingId(22UL), 100, default);
+
+        Assert.True(TownGuardEligibility.IsActiveResponseContinuation(
+            TaskType.MoveCusOrdered, hasResponseRecord: true, response, currentTick: 105, maxAgeTicks: 10));
+        Assert.False(TownGuardEligibility.IsActiveResponseContinuation(
+            TaskType.MoveCusOrdered, hasResponseRecord: false, response, currentTick: 105, maxAgeTicks: 10));
+        Assert.False(TownGuardEligibility.IsActiveResponseContinuation(
+            TaskType.MoveCusOrdered, hasResponseRecord: true, response, currentTick: 111, maxAgeTicks: 10));
+        Assert.False(TownGuardEligibility.IsActiveResponseContinuation(
+            TaskType.Patrol, hasResponseRecord: true, response, currentTick: 105, maxAgeTicks: 10));
+    }
+
+    [Fact]
+    public void MoveOrderDoesNotContinueCompletedOrAttackingResponse()
+    {
+        var attacked = new LastKnownPositionRecord(
+            new LastingId(11UL), new LastingId(22UL), 100, default,
+            WarningCount: 3, AttackIssued: true);
+        var completedWarnings = attacked with { WarningCount = 3, AttackIssued = false };
+
+        Assert.False(TownGuardEligibility.IsActiveResponseContinuation(
+            TaskType.MoveCusOrdered, true, attacked, 105, 10));
+        Assert.False(TownGuardEligibility.IsActiveResponseContinuation(
+            TaskType.MoveCusOrdered, true, completedWarnings, 105, 10));
     }
 
     [Fact]
