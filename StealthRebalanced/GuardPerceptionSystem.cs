@@ -187,7 +187,15 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                             if (attack.CanRun && _lastKnownPositions.TryMarkAttackIssued(record.Observer, record.Target))
                             {
                                 observer.SpeedCaps.Remove("stealth.rebalanced.investigation");
-                                _log($"[SR][GuardResponse][ATTACK] observer={record.Observer.Value} target={record.Target.Value} task={TaskType.UnprovokedFocusedMeleeAttack} result={attack}");
+
+                                // Event 66 is the game's I_SEE_ENEMY_PLAYER dialogue event. Fire it on
+                                // the next tick so the guard can use its own default dialogue package;
+                                // no custom third-warning phrase is imposed.
+                                world.Defer(new DialogueEvent(watcher.Looker, targetId, 66)
+                                {
+                                    Tick = world.Tick + 1
+                                });
+                                _log($"[SR][GuardResponse][ATTACK] observer={record.Observer.Value} target={record.Target.Value} task={TaskType.UnprovokedFocusedMeleeAttack} dialogueEvent=66 result={attack}");
                             }
                             else
                             {
