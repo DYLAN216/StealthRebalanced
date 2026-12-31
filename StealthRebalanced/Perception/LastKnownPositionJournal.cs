@@ -22,7 +22,7 @@ public readonly record struct LastKnownPositionRecord(
     long NextTransitionTick = -1,
     long SearchStartedTick = -1,
     long SearchDeadlineTick = -1,
-    bool StealthPaused = false);
+    bool StealthPaused = false,\n    long PauseStartedTick = -1);
 
 /// <summary>
 /// Bounded durable state for one observer/target response. Visual position is updated only by
@@ -32,7 +32,7 @@ public sealed class LastKnownPositionJournal
 {
     public const int Capacity = 256;
     private const int SaveMagic = 0x53524C50;
-    private const int SaveVersion = 6;
+    private const int SaveVersion = 7;
     private readonly List<LastKnownPositionRecord> _records = new(Capacity);
 
     public int Count => _records.Count;
@@ -142,11 +142,11 @@ public sealed class LastKnownPositionJournal
         return true;
     }
 
-    public bool TryPause(LastingId observer, LastingId target)
+    public bool TryPause(LastingId observer, LastingId target, long tick = -1)
     {
         int i = Find(observer, target);
         if (i < 0 || _records[i].StealthPaused || _records[i].AttackIssued) return false;
-        _records[i] = _records[i] with { StealthPaused = true };
+        _records[i] = _records[i] with { StealthPaused = true, PauseStartedTick = tick };
         return true;
     }
 
@@ -155,8 +155,10 @@ public sealed class LastKnownPositionJournal
         int i = Find(observer, target);
         if (i < 0 || !_records[i].StealthPaused || tick < 0) return false;
         var r = _records[i];
-        long remaining = r.NextTransitionTick < 0 ? 0 : Math.Max(0, r.NextTransitionTick - r.SeenTick);
-        _records[i] = r with { StealthPaused = false, NextTransitionTick = tick + remaining };
+        long remaining = r.NextTransitionTick < 0 || r.PauseStartedTick < 0
+            ? 0
+            : Math.Max(0, r.NextTransitionTick - r.PauseStartedTick);
+        _records[i] = r with { StealthPaused = false, NextTransitionTick = tick + remaining, PauseStartedTick = -1 };
         return true;
     }
 
@@ -191,7 +193,7 @@ public sealed class LastKnownPositionJournal
             w.Write(r.InvestigationIssued); w.Write(r.WarningIssued); w.Write(r.InspectionStartedTick);
             w.Write(r.InspectionCompleted); w.Write(r.WarningCount); w.Write(r.SightLostAfterWarning);
             w.Write(r.AttackIssued); w.Write(r.NextTransitionTick); w.Write(r.SearchStartedTick);
-            w.Write(r.SearchDeadlineTick); w.Write(r.StealthPaused);
+            w.Write(r.SearchDeadlineTick); w.Write(r.StealthPaused); w.Write(r.PauseStartedTick);
         }
     }
 
@@ -218,9 +220,9 @@ public sealed class LastKnownPositionJournal
             long nextTransition = version >= 6 ? r.ReadInt64() : -1;
             long searchStart = version >= 6 ? r.ReadInt64() : -1;
             long searchDeadline = version >= 6 ? r.ReadInt64() : -1;
-            bool paused = version >= 6 && r.ReadBoolean();
+            bool paused = version >= 6 && r.ReadBoolean();\n            long pauseStarted = version >= 7 ? r.ReadInt64() : -1;
             var item = new LastKnownPositionRecord(observer, target, seenTick, position, investigation, warning,
-                inspectionTick, inspectionDone, warningCount, sightLost, attack, nextTransition, searchStart, searchDeadline, paused);
+                inspectionTick, inspectionDone, warningCount, sightLost, attack, nextTransition, searchStart, searchDeadline, paused, pauseStarted);
             if (observer.IsNone || target.IsNone || seenTick < 0 || warningCount is < 0 or > 3 ||
                 !float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z) ||
                 restored.Exists(x => x.Observer == observer && x.Target == target))
@@ -243,7 +245,7 @@ public sealed class LastKnownPositionJournal
             h.Add(r.InspectionCompleted); h.Add(r.WarningCount); h.Add(r.SightLostAfterWarning); h.Add(r.AttackIssued);
             h.Add((int)r.NextTransitionTick); h.Add((int)(r.NextTransitionTick >> 32));
             h.Add((int)r.SearchStartedTick); h.Add((int)(r.SearchStartedTick >> 32));
-            h.Add((int)r.SearchDeadlineTick); h.Add((int)(r.SearchDeadlineTick >> 32)); h.Add(r.StealthPaused);
+            h.Add((int)r.SearchDeadlineTick); h.Add((int)(r.SearchDeadlineTick >> 32)); h.Add(r.StealthPaused);\n            h.Add((int)r.PauseStartedTick); h.Add((int)(r.PauseStartedTick >> 32));
         }
     }
 }
