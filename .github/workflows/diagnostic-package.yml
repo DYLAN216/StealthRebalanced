@@ -9,6 +9,7 @@ name: Diagnostic mod package
   pull_request:
     branches:
       - beta
+      - feature/guard-last-known-position
   workflow_dispatch:
 
 permissions:
