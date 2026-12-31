@@ -110,7 +110,7 @@ public sealed class LastKnownPositionJournal
     public bool TryMarkWarningIssued(LastingId observer, LastingId target)
     {
         int index = _records.FindIndex(x => x.Observer == observer && x.Target == target);
-        if (index < 0 || _records[index].WarningCount >= 3)
+        if (index < 0 || _records[index].WarningCount >= 2)
             return false;
         var record = _records[index];
         if (record.WarningCount == 1 && !record.SightLostAfterWarning)
