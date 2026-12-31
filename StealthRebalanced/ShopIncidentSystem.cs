@@ -77,6 +77,35 @@ internal sealed class ShopIncidentSystem :
             if (witness is null || witness.IsPlayer || IsExemptFaction(witness.Faction))
                 continue;
 
+            var witnessId = table.IdOf(witnessSlot);
+            bool isShopkeeper = TownGuardEligibility.IsShopkeeperJob(witness.Running?.Row);
+            if (isShopkeeper)
+            {
+                // A shopkeeper who witnesses theft must defend the shop, not merely enqueue a guard alert.
+                if (!witness.InCombat)
+                {
+                    var attack = world.GiveOrder(
+                        witnessId,
+                        TaskType.UnprovokedFocusedMeleeAttack,
+                        crime.Culprit,
+                        queued: false);
+                    _ = attack;
+                }
+
+                _dialogue?.Say(
+                    world,
+                    witnessId,
+                    "Guards! Thief!",
+                    new SpeechOptions
+                    {
+                        Seconds = 3.5f,
+                        Interrupting = true,
+                        Logged = true,
+                        Facing = crime.Culprit,
+                        OnlyWhenFree = false
+                    });
+            }
+
             // The witness's position is the incident location. Never chase the culprit's current position.
             Vector3 incidentPosition = table.Next[witnessSlot].Position;
             float radiusSquared = AlarmGuardRadius * AlarmGuardRadius;
