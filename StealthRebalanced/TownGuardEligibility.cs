@@ -57,6 +57,8 @@ internal static class TownGuardEligibility
         long maxAgeTicks) =>
         runningRow == TaskType.MoveCusOrdered &&
         hasResponseRecord &&
+        currentTick >= response.SeenTick &&
+        currentTick - response.SeenTick <= maxAgeTicks &&
         response.WarningCount <= 3 &&
         !response.AttackIssued;
 
