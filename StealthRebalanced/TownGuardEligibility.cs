@@ -69,5 +69,20 @@ internal static class TownGuardEligibility
         TaskType.ManTheGate or                                   // 180: Gate guard
         TaskType.ManATurretOnBuilding or                         // 222: Turret home guard
         TaskType.ManATurretPlayerJob or                          // 234: Turret guard player job
-        TaskType.StandAtGuardNodeHomebuildingIndoorsOnly;        // 268: Static guard indoors
+        TaskType.StandAtGuardNodeHomebuildingIndoorsOnly or    // 268: Static guard indoors
+        TaskType.Patrol or                                      // 22: Patrolling
+        TaskType.PatrolTown;                                    // 36: Patrolling town
+
+    /// <summary>
+    /// Positive allow-list for local civilian witnesses. Unknown jobs deliberately do not
+    /// receive civilian speech: a missing guard classification must never imply "civilian".
+    /// </summary>
+    internal static bool IsLocalCivilianJob(TaskType? row) => row is
+        TaskType.StayInHome or
+        TaskType.WanderTown or
+        TaskType.Shopping or
+        TaskType.RelaxInTownPackage;
+
+    internal static bool IsShopkeeperJob(TaskType? row) =>
+        row == TaskType.StandAtShopkeeperNode;
 }
