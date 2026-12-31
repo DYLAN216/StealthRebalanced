@@ -57,6 +57,14 @@ For Stealth Rebalanced, the practical contract is:
 - `SenseBlock` has a 40-entry cap. A missing entry is not a reliable negative result in a crowded scene.
 - The exact numeric spot-meter progress is private to `AggroSystem`; the public surface supplies the exposure level and the `Spotted` boolean.
 
+### Native civilian intruder alarm bridge
+
+Meitou v0.57.0's native `SightCrimes.Intruder` path fires dialogue event 17 (`INTRUDER_FOUND`) and, when the witness has a squad, writes `MemoryTag.Intruder` to that squad's memory for the target. The Stealth Rebalanced response adapter uses this specific native memory mark as the alarm signal for a positively classified local civilian job. It does not treat generic `Noticed`/`Detected` exposure as an alarm.
+
+When a fresh event-17 memory mark is observed (within the native four-second watcher window), the adapter calls `AlertNearbyGuards` at the civilian's position. That method only orders nearby eligible local guards (30 world units, matching town faction and guard-job allow-list) to move to the incident position. The civilian's native dialogue event remains responsible for its own speech and any alarm action configured in the dialogue data. Civilians do not receive the mod's staged guard-warning phrases.
+
+This bridge depends on the native event-17 memory write, not on parsing dialogue text or guessing which line was selected. A witness without a squad cannot provide this memory signal and is intentionally not promoted by generic perception alone.
+
 ### Adapter implemented in this repository
 
 `GuardPerceptionSystem` is anchored at `SystemAnchor.End` and reads in serial `SlowWorld`, after commit and all standard systems. It scans only player-side characters and each character's short watcher list; it does not sweep all NPCs, inventories or world objects.
