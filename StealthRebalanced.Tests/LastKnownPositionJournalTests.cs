@@ -135,3 +135,22 @@ public sealed class LastKnownPositionJournalTests
         Assert.Equal(new Vector3(12.5f, 3, -8.25f), record.Position);
     }
 }
+
+
+public sealed class TownGuardEligibilityTests
+{
+    [Theory]
+    [InlineData(true, false, 4, 4, 9, true)]
+    [InlineData(false, false, 4, 4, 9, false)]
+    [InlineData(true, true, 4, 4, 9, false)]
+    [InlineData(true, false, 5, 4, 9, false)]
+    [InlineData(true, false, 9, 4, 9, false)]
+    [InlineData(true, false, -1, 4, 9, false)]
+    [InlineData(true, false, 4, -1, 9, false)]
+    public void EligibilityRequiresLocalGuardAndExcludesShinobi(
+        bool guarding, bool inCombat, int characterFaction, int townFaction, int shinobiFaction, bool expected)
+    {
+        Assert.Equal(expected, TownGuardEligibility.IsEligibleLocalGuard(
+            characterFaction, guarding, inCombat, townFaction, shinobiFaction));
+    }
+}
