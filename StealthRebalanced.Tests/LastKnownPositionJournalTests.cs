@@ -58,6 +58,27 @@ public sealed class LastKnownPositionJournalTests
     }
 
     [Fact]
+    public void InspectionHold_StartsOnceAndCompletesAfterArrival()
+    {
+        var journal = new LastKnownPositionJournal();
+        var observer = new LastingId(11UL);
+        var target = new LastingId(22UL);
+        journal.ObserveVisual(observer, target, 20, new Vector3(8, 0, 2), seen: true);
+        Assert.True(journal.TryMarkInvestigationIssued(observer, target));
+
+        Assert.True(journal.TryStartInspection(observer, target, 100));
+        Assert.False(journal.TryStartInspection(observer, target, 101));
+        Assert.True(journal.TryGet(observer, target, out var started));
+        Assert.Equal(100L, started.InspectionStartedTick);
+        Assert.False(started.InspectionCompleted);
+
+        Assert.True(journal.TryCompleteInspection(observer, target));
+        Assert.False(journal.TryCompleteInspection(observer, target));
+        Assert.True(journal.TryGet(observer, target, out var completed));
+        Assert.True(completed.InspectionCompleted);
+    }
+
+    [Fact]
     public void SaveData_RoundTripsLastKnownVisualPosition()
     {
         var source = new LastKnownPositionJournal();
