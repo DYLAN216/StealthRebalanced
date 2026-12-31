@@ -16,11 +16,18 @@ namespace StealthRebalanced;
 internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateHashed
 {
     private readonly AggroSystem? _aggro;
+    private readonly Action<string> _log;
     private readonly GuardPerceptionJournal _journal = new();
+    private long _nextSummaryTick;
+    private bool _reportedMissingAggro;
 
-    public GuardPerceptionSystem(AggroSystem? aggro)
+    public GuardPerceptionSystem(AggroSystem? aggro, Action<string> log)
     {
         _aggro = aggro;
+        _log = log;
+        _log(aggro is null
+            ? "[SR][Perception] Diagnostic adapter initialized, but AggroSystem was not found. Perception sampling is DISABLED."
+            : "[SR][Perception] Diagnostic adapter initialized. Read-only sampling is ACTIVE; no perception or AI values are modified.");
     }
 
     internal GuardPerceptionJournal Journal => _journal;
@@ -32,6 +39,14 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     public void SlowWorld(World world)
     {
         var maxAgeTicks = NativeWatcherWindowTicks(world);
+        int playerTargets = 0;
+        int watcherEntries = 0;
+        int acceptedSamples = 0;
+        int newPairs = 0;
+        int updatedPairs = 0;
+        int unresolvedObservers = 0;
+        int missingLastingIds = 0;
+
         if (_aggro is not null)
         {
             var table = world.Characters;
@@ -41,14 +56,19 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                 if (target is null || !target.IsPlayer)
                     continue;
 
+                playerTargets++;
                 var watchers = target.Watchers;
                 if (watchers is null || watchers.Count == 0)
                     continue;
 
+                watcherEntries += watchers.Count;
                 var targetId = table.IdOf(targetSlot);
                 var targetLastingId = EnsureLastingId(world, targetId, target);
                 if (targetLastingId.IsNone)
+                {
+                    missingLastingIds++;
                     continue;
+                }
 
                 foreach (var watcher in watchers)
                 {
@@ -59,7 +79,10 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         continue;
 
                     if (!table.TryResolveNext(watcher.Looker, out int observerSlot) || observerSlot == targetSlot)
+                    {
+                        unresolvedObservers++;
                         continue;
+                    }
 
                     var observer = table.Cold(observerSlot);
                     if (observer is null || observer.IsPlayer)
@@ -87,7 +110,10 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
 
                     var observerLastingId = EnsureLastingId(world, watcher.Looker, observer);
                     if (observerLastingId.IsNone)
+                    {
+                        missingLastingIds++;
                         continue;
+                    }
 
                     var record = new GuardPerceptionRecord(
                         Observer: observerLastingId,
@@ -104,19 +130,53 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         SenseTick: senseTick,
                         SensePlace: sensePlace);
 
-                    _journal.Observe(record);
+                    bool existed = _journal.TryGet(record.Observer, record.Target, out var previous);
+                    if (!_journal.Observe(record))
+                        continue;
+
+                    acceptedSamples++;
+                    if (!existed)
+                    {
+                        newPairs++;
+                        _log($"[SR][Perception][NEW] observer={record.Observer.Value} target={record.Target.Value} exposure={record.Exposure} tick={record.ObservationTick} observerFaction={record.ObserverFaction} targetFaction={record.TargetFaction} senseEntry={record.HasSenseEntry} seen={record.Seen} heard={record.Heard} faded={record.SenseFaded} spotMeterFull={record.SpotMeterFull}");
+                    }
+                    else if (record.ObservationTick > previous.ObservationTick)
+                    {
+                        updatedPairs++;
+                        _log($"[SR][Perception][UPDATE] observer={record.Observer.Value} target={record.Target.Value} exposure={record.Exposure} tick={record.ObservationTick} seen={record.Seen} heard={record.Heard} spotMeterFull={record.SpotMeterFull}");
+                    }
                 }
             }
         }
+        else if (!_reportedMissingAggro)
+        {
+            _reportedMissingAggro = true;
+            _log("[SR][Perception][ERROR] AggroSystem unavailable. No perception samples can be collected.");
+        }
 
-        // The native watcher list is a short-lived presentation surface. Keep our matching snapshot only
-        // for the same window; longer suspicion memory belongs to a separate domain policy.
+        int beforeExpire = _journal.Count;
         _journal.Expire(world.Tick, maxAgeTicks);
+        int expired = beforeExpire - _journal.Count;
+        if (expired > 0)
+            _log($"[SR][Perception][EXPIRE] removed={expired} activePairs={_journal.Count} tick={world.Tick}");
+
+        // A compact heartbeat helps distinguish a working adapter with no current exposure from a system
+        // that is not ticking. At a typical tick rate this is approximately every ten in-game seconds.
+        if (world.Tick >= _nextSummaryTick)
+        {
+            long summaryInterval = Math.Max(1L, (long)Math.Ceiling(10.0 / Math.Max(0.001f, world.TickSeconds)));
+            _nextSummaryTick = world.Tick + summaryInterval;
+            _log($"[SR][Perception][HEARTBEAT] tick={world.Tick} playerTargets={playerTargets} watcherEntries={watcherEntries} accepted={acceptedSamples} newPairs={newPairs} updatedPairs={updatedPairs} unresolvedObservers={unresolvedObservers} missingLastingIds={missingLastingIds} activePairs={_journal.Count} watcherWindowTicks={maxAgeTicks}");
+        }
     }
 
     public void Write(Stream stream) => _journal.Write(stream);
 
-    public void Read(Stream stream) => _journal.Read(stream);
+    public void Read(Stream stream)
+    {
+        _journal.Read(stream);
+        _log($"[SR][Perception][LOAD] restoredPairs={_journal.Count}");
+    }
 
     public void Hash(ref StateHasher hasher) => _journal.Hash(ref hasher);
 
