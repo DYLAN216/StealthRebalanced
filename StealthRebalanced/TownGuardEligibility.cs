@@ -10,11 +10,8 @@ namespace StealthRebalanced;
 internal static class TownGuardEligibility
 {
     public static bool IsEligibleLocalGuard(
-        int characterFaction,
         TaskType? runningRow,
         bool inCombat,
-        int townFaction,
-        int shinobiFaction,
         out string reason)
     {
         if (inCombat)
