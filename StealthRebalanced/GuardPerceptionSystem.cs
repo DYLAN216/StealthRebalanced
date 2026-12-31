@@ -30,6 +30,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     // Runtime-only state: remembers the guard's movement mode only while this system instance is
     // actively speeding up an investigation. Intentionally excluded from Write/Read/Hash.
     private readonly Dictionary<LastingId, byte> _investigationOriginalSpeedModes = new();
+    // Diagnostic-only throttle: one eligibility sample per observer/target pair every 120 ticks.
+    private readonly Dictionary<(CharacterId Observer, CharacterId Target), long> _eligibilityDiagnosticTicks = new();
     private long _nextSummaryTick;
     private bool _reportedMissingAggro;
 
@@ -110,9 +112,28 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     var observerPosition = table.Next[observerSlot].Position;
                     int observerTown = _population.TownAt(observerPosition);
                     int observerTownFaction = _population.FactionOfSite(observerTown);
-                    if (!TownGuardEligibility.IsEligibleLocalGuard(
-                            observer.Faction, observer.Guarding, observer.InCombat,
-                            observerTownFaction, _shinobiFaction))
+                    bool eligibleLocalGuard = TownGuardEligibility.IsEligibleLocalGuard(
+                        observer.Faction, observer.Guarding, observer.InCombat,
+                        observerTownFaction, _shinobiFaction);
+                    string eligibilityReason =
+                        !observer.Guarding ? "NotGuarding" :
+                        observer.InCombat ? "InCombat" :
+                        observer.Faction < 0 ? "InvalidCharacterFaction" :
+                        observer.Faction == _shinobiFaction ? "ShinobiFaction" :
+                        observerTown < 0 ? "TownNotFound" :
+                        observerTownFaction < 0 ? "TownFactionUnknown" :
+                        observer.Faction != observerTownFaction ? "FactionMismatch" :
+                        "LocalFactionMatch";
+
+                    var diagnosticPair = (watcher.Looker, targetId);
+                    if (!_eligibilityDiagnosticTicks.TryGetValue(diagnosticPair, out long lastEligibilityLogTick) ||
+                        world.Tick - lastEligibilityLogTick >= 120)
+                    {
+                        _eligibilityDiagnosticTicks[diagnosticPair] = world.Tick;
+                        _log($"[SR][GuardEligibility][SAMPLE] tick={world.Tick} observer={watcher.Looker.Value} target={targetId.Value} position=({observerPosition.X:F2},{observerPosition.Y:F2},{observerPosition.Z:F2}) characterFaction={observer.Faction} guarding={observer.Guarding} inCombat={observer.InCombat} townId={observerTown} townFaction={observerTownFaction} shinobiFaction={_shinobiFaction} eligible={eligibleLocalGuard} reason={eligibilityReason}");
+                    }
+
+                    if (!eligibleLocalGuard)
                     {
                         RestoreInvestigationSpeed(observer, EnsureLastingId(world, watcher.Looker, observer));
                         continue;
