@@ -112,25 +112,17 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     var observerPosition = table.Next[observerSlot].Position;
                     int observerTown = _population.TownAt(observerPosition);
                     int observerTownFaction = _population.FactionOfSite(observerTown);
+                    var runningRow = observer.Running?.Row;
                     bool eligibleLocalGuard = TownGuardEligibility.IsEligibleLocalGuard(
-                        observer.Faction, observer.Guarding, observer.InCombat,
-                        observerTownFaction, _shinobiFaction);
-                    string eligibilityReason =
-                        !observer.Guarding ? "NotGuarding" :
-                        observer.InCombat ? "InCombat" :
-                        observer.Faction < 0 ? "InvalidCharacterFaction" :
-                        observer.Faction == _shinobiFaction ? "ShinobiFaction" :
-                        observerTown < 0 ? "TownNotFound" :
-                        observerTownFaction < 0 ? "TownFactionUnknown" :
-                        observer.Faction != observerTownFaction ? "FactionMismatch" :
-                        "LocalFactionMatch";
+                        observer.Faction, runningRow, observer.InCombat,
+                        observerTownFaction, _shinobiFaction, out string eligibilityReason);
 
                     var diagnosticObserver = watcher.Looker;
                     if (!_eligibilityDiagnosticTicks.TryGetValue(diagnosticObserver, out long lastEligibilityLogTick) ||
                         world.Tick - lastEligibilityLogTick >= 120)
                     {
                         _eligibilityDiagnosticTicks[diagnosticObserver] = world.Tick;
-                        _log($"[SR][GuardEligibility][SAMPLE] tick={world.Tick} observer={watcher.Looker} target={targetId} position=({observerPosition.X:F2},{observerPosition.Y:F2},{observerPosition.Z:F2}) characterFaction={observer.Faction} guarding={observer.Guarding} inCombat={observer.InCombat} townId={observerTown} townFaction={observerTownFaction} shinobiFaction={_shinobiFaction} eligible={eligibleLocalGuard} reason={eligibilityReason}");
+                        _log($"[SR][GuardEligibility][SAMPLE] tick={world.Tick} observer={watcher.Looker} target={targetId} position=({observerPosition.X:F2},{observerPosition.Y:F2},{observerPosition.Z:F2}) characterFaction={observer.Faction} runningRow={runningRow?.ToString() ?? "None"} runningRowId={(runningRow.HasValue ? (int)runningRow.Value : -1)} inCombat={observer.InCombat} townId={observerTown} townFaction={observerTownFaction} shinobiFaction={_shinobiFaction} eligible={eligibleLocalGuard} reason={eligibilityReason}");
                     }
 
                     if (!eligibleLocalGuard)
