@@ -2,7 +2,7 @@ using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Crime;
 using Meitou.Simulation.Trading;
-using Meitou.Simulation.Population;
+using Meitou.Simulation.Dialogue;
 using Meitou.Data.Gameplay.Ai;
 using System.Numerics;
 using StealthRebalanced.Incidents;
@@ -22,18 +22,19 @@ internal sealed class ShopIncidentSystem :
 {
     private readonly ShopIncidentJournal _journal = new();
     private readonly StealthRebalancedSettings _settings;
-    private readonly PopulationData _population;
-    private readonly int _shinobiFaction;
+    private readonly DialogueSystem? _dialogue;
     private readonly Queue<CrimeEvent> _pendingAlarms = new();
-    private readonly HashSet<(long Tick, CharacterId Culprit, CharacterId Witness, CrimeCode Code)> _seenIncidents = new();
+    // A theft may be reported on adjacent simulation ticks. Deduplicate by actors and crime
+    // within a short incident window instead of treating every tick as a new shop incident.
+    private readonly Dictionary<(CharacterId Culprit, CharacterId Witness, CrimeCode Code), long> _recentIncidents = new();
+    private const long IncidentDeduplicationTicks = 120;
     private const float AlarmGuardRadius = 30f;
     private const int MaxPendingAlarms = 64;
 
-    public ShopIncidentSystem(StealthRebalancedSettings settings, PopulationData population)
+    public ShopIncidentSystem(StealthRebalancedSettings settings, DialogueSystem? dialogue)
     {
         _settings = settings;
-        _population = population;
-        _shinobiFaction = population.FactionIndex("14491-rebirth.mod");
+        _dialogue = dialogue;
     }
 
     public void CrimeNoted(World world, in CrimeEvent crime)
@@ -42,17 +43,30 @@ internal sealed class ShopIncidentSystem :
         if (crime.Code is not (CrimeCode.Theft or CrimeCode.Looting) || crime.Witness.IsNone)
             return;
 
-        var key = (crime.Tick, crime.Culprit, crime.Witness, crime.Code);
-        if (!_seenIncidents.Add(key))
+        // Copy the value-type fields before the LINQ cleanup below; CrimeNoted receives
+        // the event by readonly reference and C# forbids capturing that parameter in lambdas.
+        long crimeTick = crime.Tick;
+        var key = (crime.Culprit, crime.Witness, crime.Code);
+        if (_recentIncidents.TryGetValue(key, out long previousTick) &&
+            crimeTick >= previousTick &&
+            crimeTick - previousTick <= IncidentDeduplicationTicks)
             return;
 
+        _recentIncidents[key] = crimeTick;
         _pendingAlarms.Enqueue(crime);
         while (_pendingAlarms.Count > MaxPendingAlarms)
             _pendingAlarms.Dequeue();
 
-        // Bound deduplication state to the same short-lived incident window.
-        if (_seenIncidents.Count > MaxPendingAlarms * 4)
-            _seenIncidents.Clear();
+        // Keep deduplication memory bounded and discard entries outside the incident window.
+        if (_recentIncidents.Count > MaxPendingAlarms * 4)
+        {
+            foreach (var stale in _recentIncidents
+                         .Where(pair => crimeTick < pair.Value ||
+                                        crimeTick - pair.Value > IncidentDeduplicationTicks)
+                         .Select(pair => pair.Key)
+                         .ToArray())
+                _recentIncidents.Remove(stale);
+        }
     }
 
     public void GoodsTaken(World world, in GoodsTaken take) => _journal.RecordGoodsTaken(take);
@@ -79,30 +93,97 @@ internal sealed class ShopIncidentSystem :
             if (witness is null || witness.IsPlayer || IsExemptFaction(witness.Faction))
                 continue;
 
-            // The witness's position is the incident location. Never chase the culprit's current position.
+            var witnessId = table.IdOf(witnessSlot);
             Vector3 incidentPosition = table.Next[witnessSlot].Position;
-            float radiusSquared = AlarmGuardRadius * AlarmGuardRadius;
+            bool isShopkeeper = TownGuardEligibility.IsShopkeeperJob(witness.Running?.Row);
 
-            for (int guardSlot = 0; guardSlot < table.HighWater; guardSlot++)
-            {
-                var guard = table.Cold(guardSlot);
-                if (guard is null || guard.IsPlayer)
-                    continue;
+            if (isShopkeeper)
+                ProcessShopkeeperWitness(world, witnessId, crime);
 
-                Vector3 guardPosition = table.Next[guardSlot].Position;
-                int guardTown = _population.TownAt(guardPosition);
-                int guardTownFaction = _population.FactionOfSite(guardTown);
-                if (!TownGuardEligibility.IsEligibleLocalGuard(
-                        guard.Faction, guard.Guarding, guard.InCombat, guardTownFaction, _shinobiFaction))
-                    continue;
-                if (Vector3.DistanceSquared(guardPosition, incidentPosition) > radiusSquared)
-                    continue;
-
-                var guardId = table.IdOf(guardSlot);
-                var order = world.GiveOrder(guardId, TaskType.MoveCusOrdered, point: incidentPosition);
-
-            }
+            AlertNearbyGuards(world, witnessId, incidentPosition, crime.Culprit);
         }
+    }
+
+    private void ProcessShopkeeperWitness(World world, CharacterId witnessId, in CrimeEvent crime)
+    {
+        var table = world.Characters;
+        if (!table.TryResolveNext(witnessId, out int witnessSlot))
+            return;
+
+        var witness = table.Cold(witnessSlot);
+        if (witness is null || witness.InCombat)
+            return;
+
+        var order = world.GiveOrder(
+            witnessId,
+            TaskType.UnprovokedFocusedMeleeAttack,
+            crime.Culprit,
+            queued: false);
+
+        _dialogue?.Say(
+            world,
+            witnessId,
+            "Guards! Thief!",
+            new SpeechOptions
+            {
+                Seconds = 3.5f,
+                Interrupting = true,
+                Logged = true,
+                Facing = crime.Culprit,
+                OnlyWhenFree = false
+            });
+    }
+
+    private void AlertNearbyGuards(
+        World world,
+        CharacterId witnessId,
+        Vector3 incidentPosition,
+        CharacterId culprit)
+    {
+        var table = world.Characters;
+        float radiusSquared = AlarmGuardRadius * AlarmGuardRadius;
+        int scanned = 0;
+        int eligible = 0;
+        int dispatched = 0;
+        int rejectedCombat = 0;
+        int rejectedRole = 0;
+
+        for (int guardSlot = 0; guardSlot < table.HighWater; guardSlot++)
+        {
+            var guard = table.Cold(guardSlot);
+            if (guard is null || guard.IsPlayer)
+                continue;
+
+            scanned++;
+            if (guard.InCombat)
+            {
+                rejectedCombat++;
+                continue;
+            }
+
+            if (!TownGuardEligibility.IsEligibleLocalGuard(guard.Running?.Row, guard.InCombat, out _))
+            {
+                rejectedRole++;
+                continue;
+            }
+
+            Vector3 guardPosition = table.Next[guardSlot].Position;
+            if (Vector3.DistanceSquared(guardPosition, incidentPosition) > radiusSquared)
+                continue;
+
+            eligible++;
+            var guardId = table.IdOf(guardSlot);
+            var order = world.GiveOrder(
+                guardId,
+                TaskType.MoveCusOrdered,
+                point: incidentPosition,
+                queued: true);
+
+            if (order.CanRun)
+                dispatched++;
+
+        }
+
     }
 
     private bool IsExemptFaction(int faction)
@@ -125,6 +206,14 @@ internal sealed class ShopIncidentSystem :
     {
         _journal.Hash(ref hasher);
         hasher.Add(_pendingAlarms.Count);
+        hasher.Add(_recentIncidents.Count);
+        foreach (var incident in _recentIncidents)
+        {
+            hasher.Add(incident.Key.Culprit);
+            hasher.Add(incident.Key.Witness);
+            hasher.Add((int)incident.Key.Code);
+            hasher.Add(incident.Value);
+        }
         foreach (var crime in _pendingAlarms)
         {
             hasher.Add(crime.Tick);

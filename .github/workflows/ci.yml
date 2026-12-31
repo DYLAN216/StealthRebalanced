@@ -6,11 +6,15 @@ name: CI
     - beta
     - main
     - release
+    - diagnostic/guard-town-eligibility
+    - feature/local-town-guard-eligibility
   push:
     branches:
     - beta
     - main
     - release
+    - diagnostic/guard-town-eligibility
+    - work/basic-guard-response
 permissions:
   contents: read
 concurrency:
@@ -32,15 +36,7 @@ jobs:
       with:
         dotnet-version: 11.0.x
     - name: Build Play into a stand-in mods folder and check what it deployed
-      run: "shopt -s nullglob # a repo with no mod yet (a library) deploys nothing\nmods=\"$RUNNER_TEMP/mods\"\nmkdir -p \"\
-        $mods\"\ndotnet build Play/Play.csproj -p:KenshiModsDir=\"$mods/\"\nfor mod in */meitou.json; do\n  name=$(dirname\
-        \ \"$mod\")\n  files=\"$name.dll $name.pdb meitou.json\"\n  # A generated .mod needs the installed game, which CI\
-        \ lacks; a mod without a generator gets an empty one.\n  test -f \"$name.Data/$name.Data.csproj\" || files=\"$files\
-        \ $name.mod\"\n  for file in $files; do\n    test -f \"$mods/$name/$file\" || { echo \"missing $mods/$name/$file\"\
-        ; ls -R \"$mods\"; exit 1; }\n  done\ndone\n# Each locked framework's release folder is deployed beside the mods.\n\
-        for name in $(python3 -c 'import json; print(\" \".join(f[\"folder\"] for f in json.load(open(\"meitou.lock.json\"\
-        ))[\"frameworks\"]))'); do\n  for file in \"$name.dll\" meitou.json; do\n    test -f \"$mods/$name/$file\" || { echo\
-        \ \"missing $mods/$name/$file\"; ls -R \"$mods\"; exit 1; }\n  done\ndone\n"
+      run: "shopt -s nullglob # a repo with no mod yet (a library) deploys nothing\nmods=\"$RUNNER_TEMP/mods\"\nmkdir -p \"$mods\"\ndotnet build Play/Play.csproj -p:KenshiModsDir=\"$mods/\"\nfor mod in */meitou.json; do\n  name=$(dirname \"$mod\")\n  files=\"$name.dll $name.pdb meitou.json\"\n  test -f \"$name.Data/$name.Data.csproj\" || files=\"$files $name.mod\"\n  for file in $files; do\n    test -f \"$mods/$name/$file\" || { echo \"missing $mods/$name/$file\"; ls -R \"$mods\"; exit 1; }\n  done\ndone\nfor name in $(python3 -c 'import json; print(\" \".join(f[\"folder\"] for f in json.load(open(\"meitou.lock.json\"))[ \"frameworks\"]))'); do\n  for file in \"$name.dll\" meitou.json; do\n    test -f \"$mods/$name/$file\" || { echo \"missing $mods/$name/$file\"; ls -R \"$mods\"; exit 1; }\n  done\ndone\n"
   engine-references:
     name: Engine references
     runs-on: ubuntu-latest
@@ -68,9 +64,7 @@ jobs:
       env:
         RESULTS: ${{ toJSON(needs) }}
         TARGET: ${{ github.base_ref || github.ref_name }}
-      run: "python - <<'PYCODE'\nimport json, os\nresults = json.loads(os.environ['RESULTS'])\nrequired = list(results)\n\
-        if not required or any(results[key]['result'] != 'success' for key in required):\n    raise SystemExit('A prerequisite\
-        \ failed, was cancelled, or was skipped')\nPYCODE\n"
+      run: "python - <<'PYCODE'\nimport json, os\nresults = json.loads(os.environ['RESULTS'])\nrequired = list(results)\nif not required or any(results[key]['result'] != 'success' for key in required):\n    raise SystemExit('A prerequisite failed, was cancelled, or was skipped')\nPYCODE\n"
   upstream-compatibility:
     uses: TheIvoryDisaster/GutenStructure/.github/workflows/upstream-compatibility.yml@94ed9f86416632a307269bf29bc877c9a6190feb
   package-validation:
@@ -92,13 +86,9 @@ jobs:
       env:
         RESULTS: ${{ toJSON(needs) }}
         TARGET: ${{ github.base_ref || github.ref_name }}
-      run: "python - <<'PYCODE'\nimport json, os\nresults = json.loads(os.environ['RESULTS'])\ntarget = os.environ['TARGET']\n\
-        required = list(results) if target == 'release' else ['development-readiness']\nif not required or any(results[key]['result']\
-        \ != 'success' for key in required):\n    raise SystemExit('A prerequisite failed, was cancelled, or was skipped')\n\
-        PYCODE\n"
-
+      run: "python - <<'PYCODE'\nimport json, os\nresults = json.loads(os.environ['RESULTS'])\ntarget = os.environ['TARGET']\nrequired = list(results) if target == 'release' else ['development-readiness']\nif not required or any(results[key]['result'] != 'success' for key in required):\n    raise SystemExit('A prerequisite failed, was cancelled, or was skipped')\nPYCODE\n"
   package-zip:
-    name: Build distributable ZIP
+    name: Build installable mod ZIP
     needs:
     - package-validation
     runs-on: ubuntu-latest
@@ -111,18 +101,34 @@ jobs:
     - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
       with:
         dotnet-version: 11.0.x
-    - name: Publish mod
-      env:
-        MeitouFrameworksStrict: 'true'
-      run: dotnet publish StealthRebalanced -c Release -o "$RUNNER_TEMP/package/StealthRebalanced"
-    - name: Create distributable ZIP
+    - name: Build and deploy mod into a staging mods folder
+      shell: bash
       run: |
-        cd "$RUNNER_TEMP/package"
-        zip -r "$GITHUB_WORKSPACE/StealthRebalanced.zip" StealthRebalanced
-    - name: Upload ZIP artifact
+        set -euo pipefail
+        mods="$RUNNER_TEMP/install-root"
+        mkdir -p "$mods"
+        dotnet build Play/Play.csproj -c Release -p:KenshiModsDir="$mods/"
+        cp StealthRebalanced/changes.json "$mods/StealthRebalanced/changes.json"
+    - name: Validate installable mod layout
+      shell: bash
+      run: |
+        set -euo pipefail
+        mod="$RUNNER_TEMP/install-root/StealthRebalanced"
+        test -s "$mod/StealthRebalanced.dll"
+        test -s "$mod/meitou.json"
+        test -f "$mod/StealthRebalanced.mod"
+        test -s "$mod/changes.json"
+        find "$mod" -maxdepth 2 -type f -print
+    - name: Create installable ZIP
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$RUNNER_TEMP/install-root"
+        zip -r "$GITHUB_WORKSPACE/StealthRebalanced-installable.zip" StealthRebalanced
+    - name: Upload installable ZIP artifact
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
-        name: StealthRebalanced
-        path: StealthRebalanced.zip
+        name: StealthRebalanced-installable
+        path: StealthRebalanced-installable.zip
         if-no-files-found: error
         retention-days: 30
