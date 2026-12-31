@@ -19,10 +19,11 @@ public sealed class ModEntry : IMod, IModDataPhase
 
     public void Initialize(ModContext context)
     {
-        context.AddSystem("ShopIncidents", _ => new ShopIncidentSystem(), SystemAnchor.AfterPart(StandardParts.Trade));
+        var settings = context.AddSettings(new StealthRebalancedSettings());
+        context.AddSystem("ShopIncidents", _ => new ShopIncidentSystem(settings), SystemAnchor.AfterPart(StandardParts.Trade));
         context.AddSystem("GuardPerception", build => new GuardPerceptionSystem(build.Find<AggroSystem>(), build.Find<DialogueSystem>(), message => context.Log(message)), SystemAnchor.End);
         ModText.Register(context);
-        WhatsNewWindow.Add(context, context.AddSettings(new StealthRebalancedSettings()));
+        WhatsNewWindow.Add(context, settings);
         context.Log(ModText.Get("Stealth Rebalanced is loaded."));
     }
 }
@@ -34,4 +35,9 @@ public sealed class StealthRebalancedSettings
     public string SeenVersion { get; set; } = "";
 
     public bool HideSeenVersion => false;
+
+    [Setting("Exempt alarm faction IDs (comma-separated)")] 
+    public string ExemptAlarmFactionIds { get; set; } = ""; 
+
+    internal Action<string>? Log { get; set; }
 }
