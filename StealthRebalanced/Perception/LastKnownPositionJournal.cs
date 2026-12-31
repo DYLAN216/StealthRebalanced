@@ -17,13 +17,15 @@ public readonly record struct LastKnownPositionRecord(
     long SeenTick,
     Vector3 Position,
     bool InvestigationIssued = false,
-    bool WarningIssued = false);
+    bool WarningIssued = false,
+    long InspectionStartedTick = -1,
+    bool InspectionCompleted = false);
 
 public sealed class LastKnownPositionJournal
 {
     public const int Capacity = 256;
     private const int SaveMagic = 0x53524C50; // "SRLP"
-    private const int SaveVersion = 2;
+    private const int SaveVersion = 3;
     private readonly List<LastKnownPositionRecord> _records = new(Capacity);
 
     public int Count => _records.Count;
@@ -76,6 +78,24 @@ public sealed class LastKnownPositionJournal
         return true;
     }
 
+    public bool TryStartInspection(LastingId observer, LastingId target, long tick)
+    {
+        int index = _records.FindIndex(x => x.Observer == observer && x.Target == target);
+        if (index < 0 || _records[index].InspectionStartedTick >= 0 || tick < 0)
+            return false;
+        _records[index] = _records[index] with { InspectionStartedTick = tick };
+        return true;
+    }
+
+    public bool TryCompleteInspection(LastingId observer, LastingId target)
+    {
+        int index = _records.FindIndex(x => x.Observer == observer && x.Target == target);
+        if (index < 0 || _records[index].InspectionStartedTick < 0 || _records[index].InspectionCompleted)
+            return false;
+        _records[index] = _records[index] with { InspectionCompleted = true };
+        return true;
+    }
+
     public bool TryMarkWarningIssued(LastingId observer, LastingId target)
     {
         int index = _records.FindIndex(x => x.Observer == observer && x.Target == target);
@@ -102,6 +122,8 @@ public sealed class LastKnownPositionJournal
             writer.Write(record.Position.Z);
             writer.Write(record.InvestigationIssued);
             writer.Write(record.WarningIssued);
+            writer.Write(record.InspectionStartedTick);
+            writer.Write(record.InspectionCompleted);
         }
     }
 
@@ -127,6 +149,8 @@ public sealed class LastKnownPositionJournal
                 reader.ReadInt64(),
                 new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()),
                 reader.ReadBoolean(),
+                reader.ReadBoolean(),
+                reader.ReadInt64(),
                 reader.ReadBoolean());
             if (record.Observer.IsNone || record.Target.IsNone || record.SeenTick < 0 ||
                 !float.IsFinite(record.Position.X) || !float.IsFinite(record.Position.Y) || !float.IsFinite(record.Position.Z) ||
@@ -153,6 +177,9 @@ public sealed class LastKnownPositionJournal
             hasher.Add(record.Position.Z);
             hasher.Add(record.InvestigationIssued);
             hasher.Add(record.WarningIssued);
+            hasher.Add((int)record.InspectionStartedTick);
+            hasher.Add((int)(record.InspectionStartedTick >> 32));
+            hasher.Add(record.InspectionCompleted);
         }
     }
 }
