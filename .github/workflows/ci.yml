@@ -6,11 +6,13 @@ name: CI
     - beta
     - main
     - release
+    - 'setup/**'
   push:
     branches:
     - beta
     - main
     - release
+    - 'setup/**'
 permissions:
   contents: read
 concurrency:
@@ -76,7 +78,7 @@ jobs:
   package-validation:
     uses: TheIvoryDisaster/GutenStructure/.github/workflows/package-validation.yml@5dc76952e11014b8c75699f474734c4e444eb5ea
     with:
-      mod-folder: ExampleMod
+      mod-folder: StealthRebalanced
       empty-data-mod: true
   release-readiness:
     name: Release readiness

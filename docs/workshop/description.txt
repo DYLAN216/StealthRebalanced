@@ -1,11 +1,28 @@
-[h1]Example Mod[/h1]
+[h1]Stealth Rebalanced[/h1]
 
-What the mod does, in a sentence or two. Replace this text before the first release (docs/steam-workshop.md, This mod's page).
+An independent, comprehensive stealth and infiltration rebalance for Kenshi, built for MeitouClient.
 
-[h2]Features[/h2]
+[h2]Design goals[/h2]
 [list]
-[*]One line for each thing a player gets.
+[*]Make stealth powerful for specialists without making characters untouchable.
+[*]Rebalance detection, visibility, cities, buildings and restricted areas.
+[*]Make theft, failed attempts, assassination and lockpicking carry coherent risks.
+[*]Improve guard suspicion, warnings, investigations and responses without causing unrelated faction conflicts.
+[*]Reduce excessive equipment bonuses while keeping specialized gear useful.
+[*]Make detection indicators less explicit without changing the underlying detection mechanics.
+[*]Preserve consequences, witnesses and attribution over a reasonable period.
+[*]Create a coherent stolen-goods market with appropriate fences and shop security.
 [/list]
+
+[h2]Development status[/h2]
+
+The current research build applies a small set of guarded trader-template data adjustments. It tunes restock profiles for selected Thieves Guild templates and prevents two selected ordinary adventurer bars from buying stolen goods when those records are present. It uses Meitou's native stolen-item marks and fence handling.
+
+This is not yet the complete gameplay overhaul. Guard suspicion, lockpicking outcomes, assassination balance, AI routines, equipment balance, detection UI and persistent incident memory remain under development and testing.
+
+[h2]Independence[/h2]
+
+UWE, Realistic Trading, Realistic Thieving, Sneaking is Sus and No Sneak Detection Arrows are design references only. This mod does not require them or copy their data/assets.
 
 [h2]Install[/h2]
 Subscribe, then enable the mod in the MeitouClient launcher.
