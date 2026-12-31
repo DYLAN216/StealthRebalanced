@@ -103,7 +103,10 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                             var pausedObserver = table.Cold(pausedSlot)!;
                             var pausedObserverId = EnsureLastingId(world, watcher.Looker, pausedObserver);
                             if (!pausedObserverId.IsNone)
+                            {
                                 _lastKnownPositions.TryPause(pausedObserverId, targetLastingId, world.Tick);
+                                RestoreInvestigationSpeed(pausedObserver, pausedObserverId);
+                            }
                         }
                         continue;
                     }
