@@ -251,7 +251,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         (currentWarningCount == 0 ||
                          (_lastKnownPositions.TryGet(record.Observer, record.Target, out var approachState) &&
                           approachState.SightLostAfterWarning));
-                    if (eligibleLocalGuard && record.HasSenseEntry && record.Seen && waitingForWarning)
+                    if (eligibleLocalGuard && record.HasSenseEntry && record.Seen && waitingForWarning &&
+                        runningRow != TaskType.MoveCusOrdered)
                     {
                         Vector3 playerPosition = table.Next[targetSlot].Position;
                         float distanceSquared = Vector3.DistanceSquared(observerPosition, playerPosition);
@@ -533,7 +534,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
             }
             else if (_civilianAlertedTargets.Add(response.Target))
             {
-                AlertNearbyGuards(world, response.Position);
+                AlertNearbyGuards(world, response.Observer, response.Target, response.Position);
                 _lastKnownPositions.TryMarkAttackIssued(response.Observer, response.Target);
                 _log($"[SR][CivilianResponse][ALARM] witness={response.Observer.Value} target={response.Target.Value}");
             }
@@ -543,7 +544,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private static long SecondsToTicks(World world, int seconds) =>
         Math.Max(1L, (long)Math.Ceiling(seconds / Math.Max(0.001f, world.TickSeconds)));
 
-    private void AlertNearbyGuards(World world, Vector3 incidentPosition)
+    private void AlertNearbyGuards(World world, LastingId witnessId, LastingId targetId, Vector3 incidentPosition)
     {
         var table = world.Characters;
         float radiusSquared = 30f * 30f;
@@ -551,7 +552,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
         for (int slot = 0; slot < table.HighWater; slot++)
         {
             var guard = table.Cold(slot);
-            if (guard is null || guard.IsPlayer)
+            if (guard is null || guard.IsPlayer || guard.InCombat)
                 continue;
 
             Vector3 guardPosition = table.Next[slot].Position;
@@ -566,10 +567,30 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                 continue;
 
             var guardId = table.IdOf(slot);
-            // Queue the response behind an existing attack/work order instead of
-            // replacing it. An unqueued move here can cancel a just-issued focused attack.
-            var order = world.GiveOrder(guardId, TaskType.MoveCusOrdered, point: incidentPosition, queued: true);
-            _log($"[SR][CivilianResponse][GUARD_ALERT] guard={guardId} incident=({incidentPosition.X:F2},{incidentPosition.Y:F2},{incidentPosition.Z:F2}) result={order}");
+            var guardLastingId = EnsureLastingId(world, guardId, guard);
+            if (guardLastingId.IsNone)
+                continue;
+
+            // Create a response record for the dispatched guard so the normal continuation
+            // gate recognizes MoveCusOrdered as an active response instead of restoring its job.
+            _lastKnownPositions.ObserveVisual(
+                guardLastingId, targetId, world.Tick, incidentPosition, seen: true);
+
+            // This is an alarm dispatch, not a queued background task: the guard must leave
+            // its current non-combat job now. Combatants were filtered above.
+            var order = world.GiveOrder(
+                guardId, TaskType.MoveCusOrdered, point: incidentPosition, queued: false);
+
+            if (order.CanRun)
+            {
+                _lastKnownPositions.TryMarkInvestigationIssued(guardLastingId, targetId);
+            }
+            else
+            {
+                _lastKnownPositions.TryAbandon(guardLastingId, targetId);
+            }
+
+            _log($"[SR][CivilianResponse][GUARD_ALERT] guard={guardLastingId.Value} target={targetId.Value} incident=({incidentPosition.X:F2},{incidentPosition.Y:F2},{incidentPosition.Z:F2}) queued=false result={order}");
         }
     }
 
