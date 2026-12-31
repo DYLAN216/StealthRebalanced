@@ -5,6 +5,7 @@ name: Diagnostic mod package
     branches:
       - feature/perception-diagnostics
       - feature/guard-last-known-position
+      - feature/guard-investigation-v2
   workflow_dispatch:
 
 permissions:
