@@ -127,6 +127,85 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
 
                     if (!eligibleLocalGuard)
                     {
+                        bool localNonGuard = !observer.InCombat &&
+                            observer.Faction >= 0 &&
+                            observer.Faction == observerTownFaction &&
+                            observer.Faction != _shinobiFaction &&
+                            runningRow is not null;
+
+                        if (localNonGuard)
+                        {
+                            var localObserverId = EnsureLastingId(world, watcher.Looker, observer);
+                            if (!localObserverId.IsNone)
+                            {
+                                if (watcher.Level is StealthExposure.Noticed or StealthExposure.Detected &&
+                                    _aggro.SensesOf(observerSlot) is { } localSenses &&
+                                    localSenses.TryGet(targetId, out var localSense))
+                                {
+                                    if (localSense.Seen && _aggro.Spotted(observerSlot, targetId))
+                                    {
+                                        _lastKnownPositions.ObserveVisual(
+                                            localObserverId, targetLastingId, localSense.Tick, localSense.Place, seen: true);
+
+                                        if (_lastKnownPositions.TryGetWarningCount(localObserverId, targetLastingId, out int localWarnings) &&
+                                            localWarnings < 3 &&
+                                            _lastKnownPositions.TryGet(localObserverId, targetLastingId, out var localState) &&
+                                            (localWarnings == 0 || localState.SightLostAfterWarning))
+                                        {
+                                            if (localWarnings < 2)
+                                            {
+                                                string warningText = localWarnings == 0
+                                                    ? "I'm watching you. That's your first warning."
+                                                    : "Go ahead, make my day.";
+
+                                                if (_dialogue is not null && _dialogue.Say(
+                                                        world, watcher.Looker, warningText,
+                                                        new SpeechOptions
+                                                        {
+                                                            Seconds = 3.5f,
+                                                            Interrupting = true,
+                                                            Logged = true,
+                                                            Facing = targetId,
+                                                            OnlyWhenFree = true
+                                                        }) &&
+                                                    _lastKnownPositions.TryMarkWarningIssued(localObserverId, targetLastingId))
+                                                {
+                                                    _log($"[SR][CivilianResponse][WARNING_{localWarnings + 1}] observer={localObserverId.Value} target={targetLastingId.Value} text={warningText}");
+                                                }
+                                            }
+                                            else
+                                            {
+                                                bool isShopkeeper = runningRow == TaskType.StandAtShopkeeperNode;
+                                                string alarmText = isShopkeeper
+                                                    ? "HELP! GUARDS! I'M BEING ROBBED!"
+                                                    : "HELP! GUARDS! SOMEONE IS SNEAKING AROUND!";
+
+                                                if (_dialogue is not null && _dialogue.Say(
+                                                        world, watcher.Looker, alarmText,
+                                                        new SpeechOptions
+                                                        {
+                                                            Seconds = 4.0f,
+                                                            Interrupting = true,
+                                                            Logged = true,
+                                                            Facing = targetId,
+                                                            OnlyWhenFree = true
+                                                        }) &&
+                                                    _lastKnownPositions.TryMarkAttackIssued(localObserverId, targetLastingId))
+                                                {
+                                                    AlertNearbyGuards(world, table.Next[observerSlot].Position);
+                                                    _log($"[SR][CivilianResponse][ALARM] observer={localObserverId.Value} target={targetLastingId.Value} kind={(isShopkeeper ? "Shopkeeper" : "Civilian")} text={alarmText}");
+                                                }
+                                            }
+                                        }
+                                    }
+                                    else if (!localSense.Seen)
+                                    {
+                                        _lastKnownPositions.TryMarkSightLost(localObserverId, targetLastingId);
+                                    }
+                                }
+                            }
+                        }
+
                         RestoreInvestigationSpeed(observer, EnsureLastingId(world, watcher.Looker, observer));
                         continue;
                     }
@@ -383,6 +462,34 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
             long summaryInterval = Math.Max(1L, (long)Math.Ceiling(10.0 / Math.Max(0.001f, world.TickSeconds)));
             _nextSummaryTick = world.Tick + summaryInterval;
             _log($"[SR][Perception][HEARTBEAT] tick={world.Tick} playerTargets={playerTargets} watcherEntries={watcherEntries} accepted={acceptedSamples} newPairs={newPairs} updatedPairs={updatedPairs} unresolvedObservers={unresolvedObservers} missingLastingIds={missingLastingIds} activePairs={_journal.Count} watcherWindowTicks={maxAgeTicks}");
+        }
+    }
+
+    private void AlertNearbyGuards(World world, Vector3 incidentPosition)
+    {
+        var table = world.Characters;
+        float radiusSquared = 30f * 30f;
+
+        for (int slot = 0; slot < table.HighWater; slot++)
+        {
+            var guard = table.Cold(slot);
+            if (guard is null || guard.IsPlayer)
+                continue;
+
+            Vector3 guardPosition = table.Next[slot].Position;
+            if (Vector3.DistanceSquared(guardPosition, incidentPosition) > radiusSquared)
+                continue;
+
+            int town = _population.TownAt(guardPosition);
+            int townFaction = _population.FactionOfSite(town);
+            if (!TownGuardEligibility.IsEligibleLocalGuard(
+                    guard.Faction, guard.Running?.Row, guard.InCombat,
+                    townFaction, _shinobiFaction, out _))
+                continue;
+
+            var guardId = table.IdOf(slot);
+            var order = world.GiveOrder(guardId, TaskType.MoveCusOrdered, point: incidentPosition);
+            _log($"[SR][CivilianResponse][GUARD_ALERT] guard={guardId} incident=({incidentPosition.X:F2},{incidentPosition.Y:F2},{incidentPosition.Z:F2}) result={order}");
         }
     }
 
