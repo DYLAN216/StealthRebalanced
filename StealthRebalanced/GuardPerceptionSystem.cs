@@ -131,7 +131,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                             observer.Faction >= 0 &&
                             observer.Faction == observerTownFaction &&
                             observer.Faction != _shinobiFaction &&
-                            runningRow is not null;
+                            (TownGuardEligibility.IsShopkeeperJob(runningRow) ||
+                             TownGuardEligibility.IsLocalCivilianJob(runningRow));
 
                         if (localNonGuard)
                         {
@@ -175,7 +176,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                                             }
                                             else
                                             {
-                                                bool isShopkeeper = runningRow == TaskType.StandAtShopkeeperNode;
+                                                bool isShopkeeper = TownGuardEligibility.IsShopkeeperJob(runningRow);
                                                 string alarmText = isShopkeeper
                                                     ? "HELP! GUARDS! I'M BEING ROBBED!"
                                                     : "HELP! GUARDS! SOMEONE IS SNEAKING AROUND!";
@@ -372,7 +373,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                             var order = world.GiveOrder(
                                 watcher.Looker,
                                 TaskType.MoveCusOrdered,
-                                point: lastKnown.Position);
+                                point: lastKnown.Position,
+                                queued: true);
                             if (order.CanRun)
                             {
                                 _lastKnownPositions.TryMarkInvestigationIssued(record.Observer, record.Target);
@@ -488,7 +490,9 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                 continue;
 
             var guardId = table.IdOf(slot);
-            var order = world.GiveOrder(guardId, TaskType.MoveCusOrdered, point: incidentPosition);
+            // Queue the response behind an existing attack/work order instead of
+            // replacing it. An unqueued move here can cancel a just-issued focused attack.
+            var order = world.GiveOrder(guardId, TaskType.MoveCusOrdered, point: incidentPosition, queued: true);
             _log($"[SR][CivilianResponse][GUARD_ALERT] guard={guardId} incident=({incidentPosition.X:F2},{incidentPosition.Y:F2},{incidentPosition.Z:F2}) result={order}");
         }
     }
