@@ -120,7 +120,7 @@ jobs:
         cd "$RUNNER_TEMP/package"
         zip -r "$GITHUB_WORKSPACE/StealthRebalanced.zip" StealthRebalanced
     - name: Upload ZIP artifact
-      uses: actions/upload-artifact@0b7f8abb1508181956e8e162db84b466c27e18ce
+      uses: actions/upload-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
         name: StealthRebalanced
         path: StealthRebalanced.zip
