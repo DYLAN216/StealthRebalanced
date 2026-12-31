@@ -31,6 +31,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private readonly Dictionary<CharacterId, long> _eligibilityDiagnosticTicks = new();
     // Throttle pursuit destination refreshes per guard/player pair while the player remains visible in stealth.
     private readonly Dictionary<(LastingId Observer, LastingId Target), long> _warningApproachOrderTicks = new();
+    // Throttle LKP diagnostics independently from LKP state updates; visual samples can change every tick.
+    private readonly Dictionary<(LastingId Observer, LastingId Target), long> _lastLkpLogTicks = new();
     // Reassert dispatched investigation orders when a native guard job takes control again.
     private readonly Dictionary<(LastingId Observer, LastingId Target), long> _investigationOrderTicks = new();
     // Deduplicates native civilian intruder alarms by the timestamp written to squad memory.
@@ -231,10 +233,19 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
 
                     // Only native visual evidence may refresh the LKP. Hearing, forced notices and
                     // watcher expiry must never move a guard's remembered destination.
-                    if (record.HasSenseEntry && record.Seen && _lastKnownPositions.ObserveVisual(
-                            record.Observer, record.Target, record.SenseTick, record.SensePlace, seen: true))
+                    if (record.HasSenseEntry && record.Seen)
                     {
-                        _log($"[SR][Perception][LKP] observer={record.Observer.Value} target={record.Target.Value} seenTick={record.SenseTick} position=({record.SensePlace.X:F2},{record.SensePlace.Y:F2},{record.SensePlace.Z:F2})");
+                        _lastKnownPositions.ObserveVisual(
+                            record.Observer, record.Target, record.SenseTick, record.SensePlace, seen: true);
+
+                        var lkpPair = (record.Observer, record.Target);
+                        const long lkpLogIntervalTicks = 120;
+                        if (!_lastLkpLogTicks.TryGetValue(lkpPair, out long lastLkpLogTick) ||
+                            world.Tick - lastLkpLogTick >= lkpLogIntervalTicks)
+                        {
+                            _lastLkpLogTicks[lkpPair] = world.Tick;
+                            _log($"[SR][Perception][LKP] observer={record.Observer.Value} target={record.Target.Value} seenTick={record.SenseTick} position=({record.SensePlace.X:F2},{record.SensePlace.Y:F2},{record.SensePlace.Z:F2})");
+                        }
                     }
 
                     // A visible player who remains in stealth must not be able to keep stealing
@@ -354,15 +365,19 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
 
                         if (!lastKnown.InvestigationIssued && !lastKnown.InspectionCompleted)
                         {
+                            // This is an immediate investigation command, not a waypoint to append
+                            // behind the guard's native patrol/static-duty queue. Meitou returns Run
+                            // for an order that can start now; queued orders may also return Run while
+                            // waiting, so do not queue this first response behind the native job.
                             var order = world.GiveOrder(
                                 watcher.Looker,
                                 TaskType.MoveCusOrdered,
                                 point: lastKnown.Position,
-                                queued: true);
+                                queued: false);
                             if (order.CanRun)
                             {
                                 _lastKnownPositions.TryMarkInvestigationIssued(record.Observer, record.Target);
-                                _log($"[SR][GuardResponse][INVESTIGATE] observer={record.Observer.Value} target={record.Target.Value} lastKnown=({lastKnown.Position.X:F2},{lastKnown.Position.Y:F2},{lastKnown.Position.Z:F2}) result={order}");
+                                _log($"[SR][GuardResponse][INVESTIGATE] observer={record.Observer.Value} target={record.Target.Value} lastKnown=({lastKnown.Position.X:F2},{lastKnown.Position.Y:F2},{lastKnown.Position.Z:F2}) queued=false runningRowAfter={observer.Running?.Row.ToString() ?? "None"} result={order}");
                             }
                             else
                             {
