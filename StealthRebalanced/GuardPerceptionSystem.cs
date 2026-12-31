@@ -24,7 +24,9 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private readonly Action<string> _log;
     private readonly GuardPerceptionJournal _journal = new();
     private readonly LastKnownPositionJournal _lastKnownPositions = new();
-    private readonly Dictionary<LastingId, byte> _investigationOriginalSpeedModes = new();
+    // Runtime-only state: remembers the guard's movement mode only while this system instance is
+    // actively speeding up an investigation. Intentionally excluded from Write/Read/Hash; it is not
+    // save-game state and must never be treated as a persistent reference.
     private long _nextSummaryTick;
     private bool _reportedMissingAggro;
 
@@ -353,6 +355,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
         }
     }
 
+    // Persist perception history, but never persist _investigationOriginalSpeedModes. The original
+    // movement mode is temporary runtime state tied to an active investigation in this system instance.
     public void Write(Stream stream)
     {
         _journal.Write(stream);
@@ -361,6 +365,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
 
     public void Read(Stream stream)
     {
+        // A load starts with no active runtime speed overrides; only the journals are restored.
+        _investigationOriginalSpeedModes.Clear();
         _journal.Read(stream);
         _lastKnownPositions.Read(stream);
         _log($"[SR][Perception][LOAD] restoredPairs={_journal.Count} restoredLkp={_lastKnownPositions.Count}");
