@@ -72,7 +72,7 @@ public sealed class TownGuardEligibilityTests
     }
 
     [Fact]
-    public void MoveOrderDoesNotContinueCompletedOrAttackingResponse()
+    public void MoveOrderContinuesFinalPendingAttackButNotIssuedAttack()
     {
         var attacked = new LastKnownPositionRecord(
             new LastingId(11UL), new LastingId(22UL), 100, default,
@@ -81,7 +81,7 @@ public sealed class TownGuardEligibilityTests
 
         Assert.False(TownGuardEligibility.IsActiveResponseContinuation(
             TaskType.MoveCusOrdered, true, attacked, 105, 10));
-        Assert.False(TownGuardEligibility.IsActiveResponseContinuation(
+        Assert.True(TownGuardEligibility.IsActiveResponseContinuation(
             TaskType.MoveCusOrdered, true, completedWarnings, 105, 10));
     }
 
