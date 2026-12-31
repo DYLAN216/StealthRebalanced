@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Numerics;
+using System.Text;
+using Meitou.Simulation;
+
+namespace StealthRebalanced.Perception;
+
+/// <summary>
+/// Durable last-known-position evidence. A record is updated only by a confirmed native visual sense;
+/// loss of sight never moves the remembered position.
+/// </summary>
+public readonly record struct LastKnownPositionRecord(
+    LastingId Observer,
+    LastingId Target,
+    long SeenTick,
+    Vector3 Position);
+
+public sealed class LastKnownPositionJournal
+{
+    public const int Capacity = 256;
+    private const int SaveMagic = 0x53524C50; // "SRLP"
+    private const int SaveVersion = 1;
+    private readonly List<LastKnownPositionRecord> _records = new(Capacity);
+
+    public int Count => _records.Count;
+    public IReadOnlyList<LastKnownPositionRecord> Records => _records;
+
+    public bool ObserveVisual(LastingId observer, LastingId target, long tick, Vector3 position, bool seen)
+    {
+        if (!seen)
+            return false;
+        if (observer.IsNone || target.IsNone)
+            return false;
+        if (tick < 0 || !float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
+            return false;
+
+        int index = _records.FindIndex(x => x.Observer == observer && x.Target == target);
+        if (index >= 0)
+        {
+            if (_records[index].SeenTick > tick)
+                return false;
+            _records[index] = new(observer, target, tick, position);
+            return true;
+        }
+
+        if (_records.Count == Capacity)
+            _records.RemoveAt(0);
+        _records.Add(new(observer, target, tick, position));
+        return true;
+    }
+
+    public bool TryGet(LastingId observer, LastingId target, out LastKnownPositionRecord record)
+    {
+        int index = _records.FindIndex(x => x.Observer == observer && x.Target == target);
+        if (index < 0)
+        {
+            record = default;
+            return false;
+        }
+
+        record = _records[index];
+        return true;
+    }
+
+    public void Write(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        writer.Write(SaveMagic);
+        writer.Write(SaveVersion);
+        writer.Write(_records.Count);
+        foreach (var record in _records)
+        {
+            writer.Write(record.Observer.Value);
+            writer.Write(record.Target.Value);
+            writer.Write(record.SeenTick);
+            writer.Write(record.Position.X);
+            writer.Write(record.Position.Y);
+            writer.Write(record.Position.Z);
+        }
+    }
+
+    public void Read(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+        if (reader.ReadInt32() != SaveMagic)
+            throw new InvalidDataException("Stealth Rebalanced last-known-position data has an invalid header.");
+        int version = reader.ReadInt32();
+        if (version != SaveVersion)
+            throw new InvalidDataException($"Stealth Rebalanced last-known-position format {version} is not supported.");
+        int count = reader.ReadInt32();
+        if (count is < 0 or > Capacity)
+            throw new InvalidDataException($"Stealth Rebalanced last-known-position count {count} is outside the supported range.");
+
+        var restored = new List<LastKnownPositionRecord>(count);
+        for (int i = 0; i < count; i++)
+        {
+            var record = new LastKnownPositionRecord(
+                new LastingId(reader.ReadUInt64()),
+                new LastingId(reader.ReadUInt64()),
+                reader.ReadInt64(),
+                new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()));
+            if (record.Observer.IsNone || record.Target.IsNone || record.SeenTick < 0 ||
+                !float.IsFinite(record.Position.X) || !float.IsFinite(record.Position.Y) || !float.IsFinite(record.Position.Z) ||
+                restored.Exists(x => x.Observer == record.Observer && x.Target == record.Target))
+                throw new InvalidDataException("Stealth Rebalanced last-known-position data contains an invalid record.");
+            restored.Add(record);
+        }
+
+        _records.Clear();
+        _records.AddRange(restored);
+    }
+
+    public void Hash(ref StateHasher hasher)
+    {
+        hasher.Add(_records.Count);
+        foreach (var record in _records)
+        {
+            hasher.Add(record.Observer.Value);
+            hasher.Add(record.Target.Value);
+            hasher.Add((int)record.SeenTick);
+            hasher.Add((int)(record.SeenTick >> 32));
+            hasher.Add(record.Position.X);
+            hasher.Add(record.Position.Y);
+            hasher.Add(record.Position.Z);
+        }
+    }
+}
