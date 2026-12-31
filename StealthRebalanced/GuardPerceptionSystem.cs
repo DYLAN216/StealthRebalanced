@@ -36,6 +36,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private readonly Dictionary<(LastingId Observer, LastingId Target), long> _warningApproachOrderTicks = new();
     // Deduplicates native civilian intruder alarms by the timestamp written to squad memory.
     private readonly Dictionary<(LastingId Observer, LastingId Target), double> _civilianAlarmTimes = new();
+    private readonly Dictionary<LastingId, int> _civilianSpeakerCounts = new();
+    private readonly HashSet<LastingId> _civilianAlertedTargets = new();
     private long _nextSummaryTick;
     private bool _reportedMissingAggro;
 
@@ -93,8 +95,22 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     continue;
                 }
 
+                bool targetSneaking = target.Crouched || (target.Orders & CharacterOrders.Sneak) != 0;
                 foreach (var watcher in watchers)
                 {
+                    if (!targetSneaking)
+                    {
+                        if (table.TryResolveNext(watcher.Looker, out int pausedSlot) &&
+                            !table.Cold(pausedSlot)!.IsPlayer)
+                        {
+                            var pausedObserver = table.Cold(pausedSlot)!;
+                            var pausedObserverId = EnsureLastingId(world, watcher.Looker, pausedObserver);
+                            if (!pausedObserverId.IsNone)
+                                _lastKnownPositions.TryPause(pausedObserverId, targetLastingId);
+                        }
+                        continue;
+                    }
+
                     if (watcher.Level is not (StealthExposure.Noticed or StealthExposure.Detected))
                         continue;
 
@@ -236,7 +252,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         (currentWarningCount == 0 ||
                          (_lastKnownPositions.TryGet(record.Observer, record.Target, out var approachState) &&
                           approachState.SightLostAfterWarning));
-                    if (record.HasSenseEntry && record.Seen && waitingForWarning)
+                    if (eligibleLocalGuard && record.HasSenseEntry && record.Seen && waitingForWarning)
                     {
                         Vector3 playerPosition = table.Next[targetSlot].Position;
                         float distanceSquared = Vector3.DistanceSquared(observerPosition, playerPosition);
@@ -359,6 +375,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
             _log("[SR][Perception][ERROR] AggroSystem unavailable. No perception samples can be collected.");
         }
 
+        ProcessTimedResponses(world);
+
         // Continue the inspection timer even after Meitou expires the temporary watcher entry.
         // The journal is bounded (256 pairs), so this does not scan the world or query player position.
         var lkpRecords = _lastKnownPositions.Records;
@@ -414,6 +432,116 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
             _log($"[SR][Perception][HEARTBEAT] tick={world.Tick} playerTargets={playerTargets} watcherEntries={watcherEntries} accepted={acceptedSamples} newPairs={newPairs} updatedPairs={updatedPairs} unresolvedObservers={unresolvedObservers} missingLastingIds={missingLastingIds} activePairs={_journal.Count} watcherWindowTicks={maxAgeTicks}");
         }
     }
+
+    private void ProcessTimedResponses(World world)
+    {
+        if (_aggro is null || _dialogue is null) return;
+        var records = _lastKnownPositions.Records;
+        for (int i = 0; i < records.Count; i++)
+        {
+            var response = records[i];
+            if (response.AttackIssued) continue;
+            var observerId = world.LastingIds.Find(response.Observer);
+            var targetId = world.LastingIds.Find(response.Target);
+            if (observerId.IsNone || targetId.IsNone ||
+                !world.Characters.TryResolveNext(observerId, out int observerSlot) ||
+                !world.Characters.TryResolveNext(targetId, out int targetSlot)) continue;
+
+            var observer = world.Characters.Cold(observerSlot);
+            var target = world.Characters.Cold(targetSlot);
+            if (observer is null || target is null || observer.IsPlayer || !target.IsPlayer || observer.InCombat) continue;
+
+            bool sneaking = target.Crouched || (target.Orders & CharacterOrders.Sneak) != 0;
+            if (!sneaking)
+            {
+                _lastKnownPositions.TryPause(response.Observer, response.Target);
+                continue;
+            }
+
+            if (response.StealthPaused)
+                _lastKnownPositions.TryResume(response.Observer, response.Target, world.Tick);
+
+            bool seen = false;
+            if (_aggro.SensesOf(observerSlot) is { } senses &&
+                senses.TryGet(targetId, out var sense))
+                seen = sense.Seen;
+
+            if (!seen)
+            {
+                if (response.SearchStartedTick < 0)
+                {
+                    long searchTicks = SecondsToTicks(world, 5 + (int)((response.Observer.Value ^ response.Target.Value ^ (ulong)world.Tick) % 6));
+                    _lastKnownPositions.TrySetSearchWindow(response.Observer, response.Target, world.Tick, world.Tick + searchTicks);
+                    if (!response.InvestigationIssued)
+                    {
+                        var investigate = world.GiveOrder(observerId, TaskType.MoveCusOrdered, point: response.Position, queued: true);
+                        if (investigate.CanRun)
+                            _lastKnownPositions.TryMarkInvestigationIssued(response.Observer, response.Target);
+                    }
+                }
+                else if (world.Tick >= response.SearchDeadlineTick)
+                {
+                    _lastKnownPositions.TryAbandon(response.Observer, response.Target);
+                    _log($"[SR][GuardResponse][ABANDON] observer={response.Observer.Value} target={response.Target.Value} reason=search-timeout");
+                }
+                continue;
+            }
+
+            var currentRow = observer.Running?.Row;
+            bool isGuard = TownGuardEligibility.IsGuardJob(currentRow) ||
+                TownGuardEligibility.IsActiveResponseContinuation(currentRow, true, response, world.Tick, NativeWatcherWindowTicks(world));
+            bool isCivilian = TownGuardEligibility.IsLocalCivilianJob(currentRow) || TownGuardEligibility.IsShopkeeperJob(currentRow);
+            if (!isGuard && !isCivilian) continue;
+
+            if (response.WarningCount < 3)
+            {
+                if (response.NextTransitionTick >= 0 && world.Tick < response.NextTransitionTick) continue;
+                if (isCivilian && response.WarningCount == 0)
+                {
+                    _civilianSpeakerCounts.TryGetValue(response.Target, out int speakers);
+                    if (speakers >= 3) { _lastKnownPositions.TryAbandon(response.Observer, response.Target); continue; }
+                }
+
+                string line = response.WarningCount switch
+                {
+                    0 => isGuard ? "I'm watching you. That's your first warning." : "Hey! You're not supposed to be doing that!",
+                    1 => isGuard ? "That's your second warning. Stop sneaking around." : "I can see you. Stop that!",
+                    _ => isGuard ? "Final warning. Leave now." : "Guards! There's an intruder!"
+                };
+                if (_dialogue.Say(world, observerId, line, new SpeechOptions
+                    { Seconds = 3.5f, Interrupting = true, Logged = true, Facing = targetId, OnlyWhenFree = false }))
+                {
+                    int nextCount = response.WarningCount + 1;
+                    long nextTick = world.Tick + SecondsToTicks(world, 5 + (int)((response.Observer.Value + response.Target.Value + (ulong)nextCount) % 6));
+                    _lastKnownPositions.TryMarkWarningIssued(response.Observer, response.Target, nextTick);
+                    if (isCivilian && response.WarningCount == 0)
+                        _civilianSpeakerCounts[response.Target] = speakers + 1;
+                    _log($"[SR][Response][WARNING_{nextCount}] observer={response.Observer.Value} target={response.Target.Value} role={(isGuard ? "guard" : "civilian")}");
+                }
+                continue;
+            }
+
+            if (response.NextTransitionTick >= 0 && world.Tick < response.NextTransitionTick) continue;
+            if (isGuard)
+            {
+                var attack = world.GiveOrder(observerId, TaskType.UnprovokedFocusedMeleeAttack, targetId);
+                if (attack.CanRun && _lastKnownPositions.TryMarkAttackIssued(response.Observer, response.Target))
+                {
+                    world.Defer(new DialogueEvent(observerId, targetId, 66) { Tick = world.Tick + 1 });
+                    _log($"[SR][GuardResponse][ATTACK] observer={response.Observer.Value} target={response.Target.Value} result={attack}");
+                }
+            }
+            else if (_civilianAlertedTargets.Add(response.Target))
+            {
+                AlertNearbyGuards(world, response.Position);
+                _lastKnownPositions.TryMarkAttackIssued(response.Observer, response.Target);
+                _log($"[SR][CivilianResponse][ALARM] witness={response.Observer.Value} target={response.Target.Value}");
+            }
+        }
+    }
+
+    private static long SecondsToTicks(World world, int seconds) =>
+        Math.Max(1L, (long)Math.Ceiling(seconds / Math.Max(0.001f, world.TickSeconds)));
 
     private void AlertNearbyGuards(World world, Vector3 incidentPosition)
     {
