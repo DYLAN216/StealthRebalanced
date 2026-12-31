@@ -179,7 +179,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                             watcher.Looker,
                             TaskType.MoveCusOrdered,
                             point: lastKnown.Position);
-                        if (order.ToString() == "Run")
+                        if (order.CanRun)
                         {
                             _lastKnownPositions.TryMarkInvestigationIssued(record.Observer, record.Target);
                             _log($"[SR][GuardResponse][INVESTIGATE] observer={record.Observer.Value} target={record.Target.Value} lastKnown=({lastKnown.Position.X:F2},{lastKnown.Position.Y:F2},{lastKnown.Position.Z:F2}) result={order}");
