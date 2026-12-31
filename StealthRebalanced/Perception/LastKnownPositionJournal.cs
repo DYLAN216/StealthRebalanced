@@ -21,13 +21,14 @@ public readonly record struct LastKnownPositionRecord(
     long InspectionStartedTick = -1,
     bool InspectionCompleted = false,
     int WarningCount = 0,
-    bool SightLostAfterWarning = false);
+    bool SightLostAfterWarning = false,
+    bool AttackIssued = false);
 
 public sealed class LastKnownPositionJournal
 {
     public const int Capacity = 256;
     private const int SaveMagic = 0x53524C50; // "SRLP"
-    private const int SaveVersion = 4;
+    private const int SaveVersion = 5;
     private readonly List<LastKnownPositionRecord> _records = new(Capacity);
 
     public int Count => _records.Count;
@@ -109,7 +110,7 @@ public sealed class LastKnownPositionJournal
     public bool TryMarkWarningIssued(LastingId observer, LastingId target)
     {
         int index = _records.FindIndex(x => x.Observer == observer && x.Target == target);
-        if (index < 0 || _records[index].WarningCount >= 2)
+        if (index < 0 || _records[index].WarningCount >= 3)
             return false;
         var record = _records[index];
         if (record.WarningCount == 1 && !record.SightLostAfterWarning)
@@ -123,7 +124,7 @@ public sealed class LastKnownPositionJournal
         return true;
     }
 
-    public bool TryMarkSightLost(LastingId observer, LastingId target)
+    public bool TryMarkAttackIssued(LastingId observer, LastingId target)\n    {\n        int index = _records.FindIndex(x => x.Observer == observer && x.Target == target);\n        if (index < 0 || _records[index].AttackIssued || _records[index].WarningCount != 2 || !_records[index].SightLostAfterWarning)\n            return false;\n        _records[index] = _records[index] with { WarningCount = 3, AttackIssued = true, SightLostAfterWarning = false };\n        return true;\n    }\n\n    public bool TryMarkSightLost(LastingId observer, LastingId target)
     {
         int index = _records.FindIndex(x => x.Observer == observer && x.Target == target);
         if (index < 0 || _records[index].WarningCount == 0 || _records[index].SightLostAfterWarning)
@@ -153,6 +154,7 @@ public sealed class LastKnownPositionJournal
             writer.Write(record.InspectionCompleted);
             writer.Write(record.WarningCount);
             writer.Write(record.SightLostAfterWarning);
+            writer.Write(record.AttackIssued);
         }
     }
 
@@ -182,8 +184,9 @@ public sealed class LastKnownPositionJournal
                 reader.ReadInt64(),
                 reader.ReadBoolean(),
                 reader.ReadInt32(),
+                reader.ReadBoolean(),
                 reader.ReadBoolean());
-            if (record.Observer.IsNone || record.Target.IsNone || record.SeenTick < 0 || record.WarningCount is < 0 or > 2 ||
+            if (record.Observer.IsNone || record.Target.IsNone || record.SeenTick < 0 || record.WarningCount is < 0 or > 3 ||
                 !float.IsFinite(record.Position.X) || !float.IsFinite(record.Position.Y) || !float.IsFinite(record.Position.Z) ||
                 restored.Exists(x => x.Observer == record.Observer && x.Target == record.Target))
                 throw new InvalidDataException("Stealth Rebalanced last-known-position data contains an invalid record.");
@@ -213,6 +216,7 @@ public sealed class LastKnownPositionJournal
             hasher.Add(record.InspectionCompleted);
             hasher.Add(record.WarningCount);
             hasher.Add(record.SightLostAfterWarning);
+            hasher.Add(record.AttackIssued);
         }
     }
 }
