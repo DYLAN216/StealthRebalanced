@@ -145,48 +145,125 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         _log($"[SR][Perception][LKP] observer={record.Observer.Value} target={record.Target.Value} seenTick={record.SenseTick} position=({record.SensePlace.X:F2},{record.SensePlace.Y:F2},{record.SensePlace.Z:F2})");
                     }
 
-                    // Test response: when native sight fully spots a player, issue one ambient warning.
-                    // This is presentation only; it does not trigger a crime or arrest dialogue.
-                    if (record.Seen && record.SpotMeterFull &&
-                        _lastKnownPositions.TryGet(record.Observer, record.Target, out var warningState) &&
-                        !warningState.WarningIssued)
+                    // Escalation is per guard/player pair: first sight warns, loss of sight arms
+                    // the next step, and each genuine reacquisition advances exactly one step.
+                    if (record.HasSenseEntry && record.Seen && record.SpotMeterFull &&
+                        _lastKnownPositions.TryGetWarningCount(record.Observer, record.Target, out int warningCount) &&
+                        warningCount < 3 &&
+                        _lastKnownPositions.TryGet(record.Observer, record.Target, out var escalationState) &&
+                        (warningCount == 0 || escalationState.SightLostAfterWarning))
                     {
-                        if (_dialogue is not null && _dialogue.Say(
-                                world,
-                                watcher.Looker,
-                                "Stop right there!",
-                                new SpeechOptions
-                                {
-                                    Seconds = 3.5f,
-                                    Interrupting = true,
-                                    Logged = true,
-                                    Facing = targetId,
-                                    OnlyWhenFree = true
-                                }))
+                        if (warningCount < 2)
                         {
-                            _lastKnownPositions.TryMarkWarningIssued(record.Observer, record.Target);
-                            _log($"[SR][GuardResponse][WARNING] observer={record.Observer.Value} target={record.Target.Value} text=Stop right there!");
-                        }
-                    }
+                            string warningText = warningCount == 0
+                                ? "I'm watching you. That's your first warning."
+                                : "Go ahead, make my day.";
 
-                    // Once visual contact is gone, send one standard move order to the last visual
-                    // position. The player is never used as a live destination after sight is lost.
-                    if (!record.Seen &&
-                        _lastKnownPositions.TryGet(record.Observer, record.Target, out var lastKnown) &&
-                        !lastKnown.InvestigationIssued)
-                    {
-                        var order = world.GiveOrder(
-                            watcher.Looker,
-                            TaskType.MoveCusOrdered,
-                            point: lastKnown.Position);
-                        if (order.ToString() == "Run")
-                        {
-                            _lastKnownPositions.TryMarkInvestigationIssued(record.Observer, record.Target);
-                            _log($"[SR][GuardResponse][INVESTIGATE] observer={record.Observer.Value} target={record.Target.Value} lastKnown=({lastKnown.Position.X:F2},{lastKnown.Position.Y:F2},{lastKnown.Position.Z:F2}) result={order}");
+                            if (_dialogue is not null && _dialogue.Say(
+                                    world,
+                                    watcher.Looker,
+                                    warningText,
+                                    new SpeechOptions
+                                    {
+                                        Seconds = 3.5f,
+                                        Interrupting = true,
+                                        Logged = true,
+                                        Facing = targetId,
+                                        OnlyWhenFree = true
+                                    }) &&
+                                _lastKnownPositions.TryMarkWarningIssued(record.Observer, record.Target))
+                            {
+                                _log($"[SR][GuardResponse][WARNING_{warningCount + 1}] observer={record.Observer.Value} target={record.Target.Value} text={warningText}");
+                            }
                         }
                         else
                         {
-                            _log($"[SR][GuardResponse][ORDER_BLOCKED] observer={record.Observer.Value} target={record.Target.Value} result={order}");
+                            // TaskType 61 is the native focused "Attack Unprovoked" order. Unlike
+                            // the AI's generic MeleeAttack goal, it explicitly targets this player.
+                            var attack = world.GiveOrder(
+                                watcher.Looker,
+                                TaskType.UnprovokedFocusedMeleeAttack,
+                                targetId);
+                            if (attack.CanRun && _lastKnownPositions.TryMarkAttackIssued(record.Observer, record.Target))
+                            {
+                                observer.SpeedCaps.Remove("stealth.rebalanced.investigation");
+
+                                // Event 66 is the game's I_SEE_ENEMY_PLAYER dialogue event. Fire it on
+                                // the next tick so the guard can use its own default dialogue package;
+                                // no custom third-warning phrase is imposed.
+                                world.Defer(new DialogueEvent(watcher.Looker, targetId, 66)
+                                {
+                                    Tick = world.Tick + 1
+                                });
+                                _log($"[SR][GuardResponse][ATTACK] observer={record.Observer.Value} target={record.Target.Value} task={TaskType.UnprovokedFocusedMeleeAttack} dialogueEvent=66 result={attack}");
+                            }
+                            else
+                            {
+                                _log($"[SR][GuardResponse][ATTACK_BLOCKED] observer={record.Observer.Value} target={record.Target.Value} result={attack}");
+                            }
+                        }
+                    }
+                    else if (record.HasSenseEntry && !record.Seen)
+                    {
+                        _lastKnownPositions.TryMarkSightLost(record.Observer, record.Target);
+                    }
+
+                    // Once visual contact is gone, send one standard move order to the last visual
+                    // position. While the guard is still travelling, cap its walk at a brisk pursuit pace;
+                    // the cap is removed as soon as it reaches the remembered area or regains sight.
+                    if (record.Seen)
+                    {
+                        observer.SpeedCaps.Remove("stealth.rebalanced.investigation");
+                    }
+                    else if (_lastKnownPositions.TryGet(record.Observer, record.Target, out var lastKnown))
+                    {
+                        var guardPosition = table.Next[observerSlot].Position;
+                        float distanceSquared = Vector3.DistanceSquared(guardPosition, lastKnown.Position);
+                        if (distanceSquared > 100f)
+                        {
+                            observer.SpeedCaps.Set("stealth.rebalanced.investigation", 6.0f);
+                        }
+                        else
+                        {
+                            observer.SpeedCaps.Remove("stealth.rebalanced.investigation");
+
+                            // Once the guard reaches the last visually confirmed position, keep it
+                            // there for four in-game seconds before ending this inspection phase.
+                            // The destination remains the stored LKP; current player position is never read.
+                            if (lastKnown.InvestigationIssued && !lastKnown.InspectionCompleted)
+                            {
+                                if (lastKnown.InspectionStartedTick < 0)
+                                {
+                                    _lastKnownPositions.TryStartInspection(record.Observer, record.Target, world.Tick);
+                                    _log($"[SR][GuardResponse][INSPECT_START] observer={record.Observer.Value} target={record.Target.Value} tick={world.Tick} durationSeconds=4");
+                                }
+                                else
+                                {
+                                    long inspectionTicks = Math.Max(1L, (long)Math.Ceiling(4.0 / Math.Max(0.001f, world.TickSeconds)));
+                                    if (world.Tick - lastKnown.InspectionStartedTick >= inspectionTicks &&
+                                        _lastKnownPositions.TryCompleteInspection(record.Observer, record.Target))
+                                    {
+                                        _log($"[SR][GuardResponse][INSPECT_COMPLETE] observer={record.Observer.Value} target={record.Target.Value} tick={world.Tick}");
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!lastKnown.InvestigationIssued && !lastKnown.InspectionCompleted)
+                        {
+                            var order = world.GiveOrder(
+                                watcher.Looker,
+                                TaskType.MoveCusOrdered,
+                                point: lastKnown.Position);
+                            if (order.CanRun)
+                            {
+                                _lastKnownPositions.TryMarkInvestigationIssued(record.Observer, record.Target);
+                                _log($"[SR][GuardResponse][INVESTIGATE] observer={record.Observer.Value} target={record.Target.Value} lastKnown=({lastKnown.Position.X:F2},{lastKnown.Position.Y:F2},{lastKnown.Position.Z:F2}) result={order}");
+                            }
+                            else
+                            {
+                                _log($"[SR][GuardResponse][ORDER_BLOCKED] observer={record.Observer.Value} target={record.Target.Value} result={order}");
+                            }
                         }
                     }
 
@@ -212,6 +289,46 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
         {
             _reportedMissingAggro = true;
             _log("[SR][Perception][ERROR] AggroSystem unavailable. No perception samples can be collected.");
+        }
+
+        // Continue the inspection timer even after Meitou expires the temporary watcher entry.
+        // The journal is bounded (256 pairs), so this does not scan the world or query player position.
+        var lkpRecords = _lastKnownPositions.Records;
+        for (int i = 0; i < lkpRecords.Count; i++)
+        {
+            var lkp = lkpRecords[i];
+            if (!lkp.InvestigationIssued || lkp.InspectionCompleted)
+                continue;
+
+            var guardId = world.LastingIds.Find(lkp.Observer);
+            if (guardId.IsNone || !world.Characters.TryResolveNext(guardId, out int guardSlot))
+                continue;
+
+            var guard = world.Characters.Cold(guardSlot);
+            if (guard is null || guard.IsPlayer || guard.InCombat)
+            {
+                guard?.SpeedCaps.Remove("stealth.rebalanced.investigation");
+                continue;
+            }
+
+            float distanceSquared = Vector3.DistanceSquared(world.Characters.Next[guardSlot].Position, lkp.Position);
+            if (distanceSquared > 100f)
+                continue;
+
+            guard.SpeedCaps.Remove("stealth.rebalanced.investigation");
+            if (lkp.InspectionStartedTick < 0)
+            {
+                _lastKnownPositions.TryStartInspection(lkp.Observer, lkp.Target, world.Tick);
+                _log($"[SR][GuardResponse][INSPECT_START] observer={lkp.Observer.Value} target={lkp.Target.Value} tick={world.Tick} durationSeconds=4");
+                continue;
+            }
+
+            long inspectionTicks = Math.Max(1L, (long)Math.Ceiling(4.0 / Math.Max(0.001f, world.TickSeconds)));
+            if (world.Tick - lkp.InspectionStartedTick >= inspectionTicks &&
+                _lastKnownPositions.TryCompleteInspection(lkp.Observer, lkp.Target))
+            {
+                _log($"[SR][GuardResponse][INSPECT_COMPLETE] observer={lkp.Observer.Value} target={lkp.Target.Value} tick={world.Tick}");
+            }
         }
 
         int beforeExpire = _journal.Count;
