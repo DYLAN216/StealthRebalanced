@@ -19,7 +19,7 @@ public sealed class TownGuardEligibilityTests
     {
         Assert.True(TownGuardEligibility.IsEligibleLocalGuard(
             TownFaction, job, inCombat: false, TownFaction, ShinobiFaction, out var reason));
-        Assert.Equal("LocalGuardFactionMatch", reason);
+        Assert.Equal("GuardJobRole", reason);
     }
 
     [Theory]
@@ -83,6 +83,17 @@ public sealed class TownGuardEligibilityTests
             TaskType.MoveCusOrdered, true, attacked, 105, 10));
         Assert.False(TownGuardEligibility.IsActiveResponseContinuation(
             TaskType.MoveCusOrdered, true, completedWarnings, 105, 10));
+    }
+
+    [Theory]
+    [InlineData(-1, -1)]
+    [InlineData(999, 22)]
+    [InlineData(22, 999)]
+    public void GuardRoleDoesNotDependOnTownOrFaction(int characterFaction, int townFaction)
+    {
+        Assert.True(TownGuardEligibility.IsEligibleLocalGuard(
+            characterFaction, TaskType.Patrol, inCombat: false, townFaction, ShinobiFaction, out var reason));
+        Assert.Equal("GuardJobRole", reason);
     }
 
     [Fact]
