@@ -41,8 +41,8 @@ jobs:
           test -s "$mod/StealthRebalanced.dll"
           test -s "$mod/meitou.json"
           test -f "$mod/StealthRebalanced.mod"
-          mkdir -p "$RUNNER_TEMP/package"
-          cp "$mod/StealthRebalanced.dll" "$mod/meitou.json" "$mod/StealthRebalanced.mod" "$RUNNER_TEMP/package/"
+          mkdir -p "$RUNNER_TEMP/package/StealthRebalanced"
+          cp "$mod/StealthRebalanced.dll" "$mod/meitou.json" "$mod/StealthRebalanced.mod" "$RUNNER_TEMP/package/StealthRebalanced/"
           if [ -f "$mod/StealthRebalanced.pdb" ]; then
             cp "$mod/StealthRebalanced.pdb" "$RUNNER_TEMP/package/"
           fi
