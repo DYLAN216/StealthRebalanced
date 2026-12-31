@@ -7,6 +7,8 @@ using Meitou.Simulation;
 using Meitou.Simulation.Aggro;
 using Meitou.Simulation.Dialogue;
 using Meitou.Simulation.Player;
+using Meitou.Simulation.Movement;
+using System.Collections.Generic;
 using StealthRebalanced.Perception;
 
 namespace StealthRebalanced;
@@ -22,6 +24,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private readonly Action<string> _log;
     private readonly GuardPerceptionJournal _journal = new();
     private readonly LastKnownPositionJournal _lastKnownPositions = new();
+    private readonly Dictionary<LastingId, byte> _investigationOriginalSpeedModes = new();
     private long _nextSummaryTick;
     private bool _reportedMissingAggro;
 
@@ -186,7 +189,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                                 targetId);
                             if (attack.CanRun && _lastKnownPositions.TryMarkAttackIssued(record.Observer, record.Target))
                             {
-                                observer.SpeedCaps.Remove("stealth.rebalanced.investigation");
+                                RestoreInvestigationSpeed(observer, record.Observer);
 
                                 // Event 66 is the game's I_SEE_ENEMY_PLAYER dialogue event. Fire it on
                                 // the next tick so the guard can use its own default dialogue package;
@@ -221,7 +224,10 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         float distanceSquared = Vector3.DistanceSquared(guardPosition, lastKnown.Position);
                         if (distanceSquared > 100f)
                         {
-                            observer.SpeedCaps.Set("stealth.rebalanced.investigation", 6.0f);
+                            if (!_investigationOriginalSpeedModes.ContainsKey(record.Observer))
+                                _investigationOriginalSpeedModes.Add(record.Observer, observer.RunSpeed);
+                            observer.RunSpeed = (byte)SpeedMode.Run;
+                            observer.SpeedCaps.Set("stealth.rebalanced.investigation", Math.Max(0.1f, table.Next[observerSlot].WalkSpeed * 1.5f));
                         }
                         else
                         {
@@ -307,7 +313,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
             var guard = world.Characters.Cold(guardSlot);
             if (guard is null || guard.IsPlayer || guard.InCombat)
             {
-                guard?.SpeedCaps.Remove("stealth.rebalanced.investigation");
+                if (guard is not null) RestoreInvestigationSpeed(guard, lkp.Observer);
                 continue;
             }
 
@@ -315,7 +321,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
             if (distanceSquared > 100f)
                 continue;
 
-            guard.SpeedCaps.Remove("stealth.rebalanced.investigation");
+            RestoreInvestigationSpeed(guard, lkp.Observer);
             if (lkp.InspectionStartedTick < 0)
             {
                 _lastKnownPositions.TryStartInspection(lkp.Observer, lkp.Target, world.Tick);
@@ -364,6 +370,13 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     {
         _journal.Hash(ref hasher);
         _lastKnownPositions.Hash(ref hasher);
+    }
+
+    private void RestoreInvestigationSpeed(CharacterCold character, LastingId id)
+    {
+        character.SpeedCaps.Remove("stealth.rebalanced.investigation");
+        if (_investigationOriginalSpeedModes.Remove(id, out byte originalMode))
+            character.RunSpeed = originalMode;
     }
 
     private static LastingId EnsureLastingId(World world, CharacterId character, CharacterCold cold)
