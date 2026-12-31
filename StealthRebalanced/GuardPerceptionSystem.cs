@@ -34,6 +34,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private readonly Dictionary<CharacterId, long> _eligibilityDiagnosticTicks = new();
     // Throttle pursuit destination refreshes per guard/player pair while the player remains visible in stealth.
     private readonly Dictionary<(LastingId Observer, LastingId Target), long> _warningApproachOrderTicks = new();
+    // Deduplicates native civilian intruder alarms by the timestamp written to squad memory.
+    private readonly Dictionary<(LastingId Observer, LastingId Target), double> _civilianAlarmTimes = new();
     private long _nextSummaryTick;
     private bool _reportedMissingAggro;
 
@@ -139,6 +141,29 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     {
                         eligibleLocalGuard = true;
                         eligibilityReason = "ActiveGuardResponse";
+                    }
+
+                    // Native event 17 (INTRUDER_FOUND) writes MemoryTag.Intruder to the
+                    // witness's squad memory. Use that documented native signal—not generic
+                    // Noticed/Detected exposure—to request a nearby guard response.
+                    // The native dialogue event remains responsible for the civilian's own
+                    // line, including any "sound the alarm" speech/action in its dialogue data.
+                    if (!eligibleLocalGuard &&
+                        TownGuardEligibility.IsLocalCivilianJob(runningRow) &&
+                        observer.SquadId >= 0 &&
+                        _dialogue?.Memory.Find(world, observer.SquadId, targetId) is { } civilianMemory &&
+                        (civilianMemory.Long & (1u << MemoryTag.Intruder)) != 0)
+                    {
+                        double alarmAgeHours = world.GameHours - civilianMemory.Time;
+                        var alarmPair = (observerLastingId, targetLastingId);
+                        if (alarmAgeHours >= 0 && alarmAgeHours <= 4.0 / 3600.0 &&
+                            (!_civilianAlarmTimes.TryGetValue(alarmPair, out double previousAlarmTime) ||
+                             civilianMemory.Time > previousAlarmTime))
+                        {
+                            _civilianAlarmTimes[alarmPair] = civilianMemory.Time;
+                            AlertNearbyGuards(world, observerPosition);
+                            _log($"[SR][CivilianAlarm][INTRUDER_FOUND] witness={observerLastingId.Value} target={targetLastingId.Value} squad={observer.SquadId} ageSeconds={alarmAgeHours * 3600.0:F2}");
+                        }
                     }
 
                     var diagnosticObserver = watcher.Looker;
