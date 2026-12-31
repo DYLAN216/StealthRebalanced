@@ -2,7 +2,6 @@ using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Crime;
 using Meitou.Simulation.Trading;
-using Meitou.Simulation.Population;
 using Meitou.Data.Gameplay.Ai;
 using System.Numerics;
 using StealthRebalanced.Incidents;
@@ -22,18 +21,14 @@ internal sealed class ShopIncidentSystem :
 {
     private readonly ShopIncidentJournal _journal = new();
     private readonly StealthRebalancedSettings _settings;
-    private readonly PopulationData _population;
-    private readonly int _shinobiFaction;
     private readonly Queue<CrimeEvent> _pendingAlarms = new();
     private readonly HashSet<(long Tick, CharacterId Culprit, CharacterId Witness, CrimeCode Code)> _seenIncidents = new();
     private const float AlarmGuardRadius = 30f;
     private const int MaxPendingAlarms = 64;
 
-    public ShopIncidentSystem(StealthRebalancedSettings settings, PopulationData population)
+    public ShopIncidentSystem(StealthRebalancedSettings settings)
     {
         _settings = settings;
-        _population = population;
-        _shinobiFaction = population.FactionIndex("14491-rebirth.mod");
     }
 
     public void CrimeNoted(World world, in CrimeEvent crime)
@@ -86,24 +81,18 @@ internal sealed class ShopIncidentSystem :
             for (int guardSlot = 0; guardSlot < table.HighWater; guardSlot++)
             {
                 var guard = table.Cold(guardSlot);
-                if (guard is null || guard.IsPlayer)
+                if (guard is null || guard.IsPlayer ||
+                    !TownGuardEligibility.IsEligibleLocalGuard(guard.Running?.Row, guard.InCombat, out _))
                     continue;
 
                 Vector3 guardPosition = table.Next[guardSlot].Position;
-                int guardTown = _population.TownAt(guardPosition);
-                int guardTownFaction = _population.FactionOfSite(guardTown);
-                if (!TownGuardEligibility.IsEligibleLocalGuard(
-                        guard.Faction, guard.Running?.Row, guard.InCombat,
-                        guardTownFaction, _shinobiFaction, out _))
-                    continue;
                 if (Vector3.DistanceSquared(guardPosition, incidentPosition) > radiusSquared)
                     continue;
 
                 var guardId = table.IdOf(guardSlot);
                 // Preserve any current combat order; the response movement must not
                 // replace a focused attack or other active player order.
-                var order = world.GiveOrder(guardId, TaskType.MoveCusOrdered, point: incidentPosition, queued: true);
-
+                world.GiveOrder(guardId, TaskType.MoveCusOrdered, point: incidentPosition, queued: true);
             }
         }
     }
