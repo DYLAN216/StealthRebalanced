@@ -21,7 +21,7 @@ public sealed class ModEntry : IMod, IModDataPhase
     {
         var settings = new StealthRebalancedSettings();
         var settingsGroup = context.AddSettings(settings);
-        context.AddSystem("ShopIncidents", _ => new ShopIncidentSystem(settings), SystemAnchor.AfterPart(StandardParts.Trade));
+        context.AddSystem("ShopIncidents", build => new ShopIncidentSystem(settings, build.Find<DialogueSystem>()), SystemAnchor.AfterPart(StandardParts.Trade));
         context.AddSystem("GuardPerception", build => new GuardPerceptionSystem(build.Find<AggroSystem>(), build.Find<DialogueSystem>(), message => context.Log(message)), SystemAnchor.End);
         ModText.Register(context);
         WhatsNewWindow.Add(context, settingsGroup);
