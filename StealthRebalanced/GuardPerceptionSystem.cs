@@ -178,8 +178,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         }
                         else
                         {
-                            // TaskType 5 is the native focused "Attack Target" task. Unlike
-                            // MeleeAttack (an AI goal task), this gives the guard a specific target.
+                            // TaskType 61 is the native focused "Attack Unprovoked" order. Unlike
+                            // the AI's generic MeleeAttack goal, it explicitly targets this player.
                             var attack = world.GiveOrder(
                                 watcher.Looker,
                                 TaskType.UnprovokedFocusedMeleeAttack,
