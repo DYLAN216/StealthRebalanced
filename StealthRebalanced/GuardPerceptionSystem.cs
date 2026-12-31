@@ -151,17 +151,10 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
 
                     if (!eligibleLocalGuard)
                     {
-                        bool localNonGuard = !observer.InCombat &&
-                            observer.Faction >= 0 &&
-                            observer.Faction == observerTownFaction &&
-                            observer.Faction != _shinobiFaction &&
-                            (TownGuardEligibility.IsShopkeeperJob(runningRow) ||
-                             TownGuardEligibility.IsLocalCivilianJob(runningRow));
-
-                        // Civilians and shopkeepers may be recorded as witnesses, but they do not
-                        // deliver the mod's staged stealth warnings. Those lines belong exclusively
-                        // to guards; native crime/dialogue events remain untouched.
-
+                        // Civilians, shopkeepers and other non-guards never receive the mod's
+                        // staged stealth warnings. Native crime/dialogue events remain untouched.
+                        RestoreInvestigationSpeed(observer, observerLastingId);
+                        continue;
                     }
 
                     bool hasSenseEntry = false;
