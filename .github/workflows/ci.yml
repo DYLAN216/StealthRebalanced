@@ -107,6 +107,7 @@ jobs:
         mods="$RUNNER_TEMP/install-root"
         mkdir -p "$mods"
         dotnet build Play/Play.csproj -c Release -p:KenshiModsDir="$mods/"
+        cp StealthRebalanced/changes.json "$mods/StealthRebalanced/changes.json"
     - name: Validate installable mod layout
       shell: bash
       run: |
