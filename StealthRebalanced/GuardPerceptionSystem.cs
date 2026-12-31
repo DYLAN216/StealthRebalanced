@@ -127,6 +127,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     bool eligibleLocalGuard = TownGuardEligibility.IsEligibleLocalGuard(
                         observer.Faction, runningRow, observer.InCombat,
                         observerTownFaction, _shinobiFaction, out string eligibilityReason);
+                    bool eligibleCivilian = TownGuardEligibility.IsLocalCivilianJob(runningRow) ||
+                        TownGuardEligibility.IsShopkeeperJob(runningRow);
 
                     // MoveCusOrdered is not a guard job. Accept it only as a continuation of a
                     // recently observed, already-qualified guard/player response pair. This keeps
@@ -174,10 +176,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         _log($"[SR][GuardEligibility][SAMPLE] tick={world.Tick} observer={watcher.Looker} target={targetId} position=({observerPosition.X:F2},{observerPosition.Y:F2},{observerPosition.Z:F2}) characterFaction={observer.Faction} runningRow={runningRow?.ToString() ?? "None"} runningRowId={(runningRow.HasValue ? (int)runningRow.Value : -1)} inCombat={observer.InCombat} townId={observerTown} townFaction={observerTownFaction} shinobiFaction={_shinobiFaction} eligible={eligibleLocalGuard} reason={eligibilityReason}");
                     }
 
-                    if (!eligibleLocalGuard)
+                    if (!eligibleLocalGuard && !eligibleCivilian)
                     {
-                        // Civilians, shopkeepers and other non-guards never receive the mod's
-                        // staged stealth warnings. Native crime/dialogue events remain untouched.
                         RestoreInvestigationSpeed(observer, observerLastingId);
                         continue;
                     }
@@ -269,70 +269,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         }
                     }
 
-                    // Escalation is per guard/player pair: first sight warns, loss of sight arms
-                    // the next step, and each genuine reacquisition advances exactly one step.
-                    // Warnings are issued only once the guard has physically closed to warning distance.
-                    if (record.HasSenseEntry && record.Seen && record.SpotMeterFull &&
-                        Vector3.DistanceSquared(observerPosition, table.Next[targetSlot].Position) <= 16f &&
-                        _lastKnownPositions.TryGetWarningCount(record.Observer, record.Target, out int warningCount) &&
-                        warningCount < 3 &&
-                        _lastKnownPositions.TryGet(record.Observer, record.Target, out var escalationState) &&
-                        (warningCount == 0 || escalationState.SightLostAfterWarning))
-                    {
-                        if (warningCount < 2)
-                        {
-                            string warningText = warningCount == 0
-                                ? "I'm watching you. That's your first warning."
-                                : "Go ahead, make my day.";
-
-                            if (_dialogue is not null && _dialogue.Say(
-                                    world,
-                                    watcher.Looker,
-                                    warningText,
-                                    new SpeechOptions
-                                    {
-                                        Seconds = 3.5f,
-                                        Interrupting = true,
-                                        Logged = true,
-                                        Facing = targetId,
-                                        OnlyWhenFree = false
-                                    }) &&
-                                _lastKnownPositions.TryMarkWarningIssued(record.Observer, record.Target))
-                            {
-                                _log($"[SR][GuardResponse][WARNING_{warningCount + 1}] observer={record.Observer.Value} target={record.Target.Value} text={warningText}");
-                            }
-                        }
-                        else
-                        {
-                            // TaskType 61 is the native focused "Attack Unprovoked" order. Unlike
-                            // the AI's generic MeleeAttack goal, it explicitly targets this player.
-                            var attack = world.GiveOrder(
-                                watcher.Looker,
-                                TaskType.UnprovokedFocusedMeleeAttack,
-                                targetId);
-                            if (attack.CanRun && _lastKnownPositions.TryMarkAttackIssued(record.Observer, record.Target))
-                            {
-                                RestoreInvestigationSpeed(observer, record.Observer);
-
-                                // Event 66 is the game's I_SEE_ENEMY_PLAYER dialogue event. Fire it on
-                                // the next tick so the guard can use its own default dialogue package;
-                                // no custom third-warning phrase is imposed.
-                                world.Defer(new DialogueEvent(watcher.Looker, targetId, 66)
-                                {
-                                    Tick = world.Tick + 1
-                                });
-                                _log($"[SR][GuardResponse][ATTACK] observer={record.Observer.Value} target={record.Target.Value} task={TaskType.UnprovokedFocusedMeleeAttack} dialogueEvent=66 result={attack}");
-                            }
-                            else
-                            {
-                                _log($"[SR][GuardResponse][ATTACK_BLOCKED] observer={record.Observer.Value} target={record.Target.Value} result={attack}");
-                            }
-                        }
-                    }
-                    else if (record.HasSenseEntry && !record.Seen)
-                    {
+                    if (record.HasSenseEntry && !record.Seen)
                         _lastKnownPositions.TryMarkSightLost(record.Observer, record.Target);
-                    }
 
                     // Once visual contact is gone, send one standard move order to the last visual
                     // position. While the guard is still travelling, cap its walk at a brisk pursuit pace;
