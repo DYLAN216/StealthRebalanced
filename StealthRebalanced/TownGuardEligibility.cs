@@ -60,7 +60,7 @@ internal static class TownGuardEligibility
         currentTick >= response.SeenTick &&
         maxAgeTicks >= 0 &&
         currentTick - response.SeenTick <= maxAgeTicks &&
-        response.WarningCount < 3 &&
+        response.WarningCount <= 3 &&
         !response.AttackIssued;
 
     /// <summary>
