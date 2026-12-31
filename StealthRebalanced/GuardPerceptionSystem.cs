@@ -158,81 +158,10 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                             (TownGuardEligibility.IsShopkeeperJob(runningRow) ||
                              TownGuardEligibility.IsLocalCivilianJob(runningRow));
 
-                        if (localNonGuard)
-                        {
-                            var localObserverId = EnsureLastingId(world, watcher.Looker, observer);
-                            if (!localObserverId.IsNone)
-                            {
-                                if (watcher.Level is StealthExposure.Noticed or StealthExposure.Detected &&
-                                    _aggro.SensesOf(observerSlot) is { } localSenses &&
-                                    localSenses.TryGet(targetId, out var localSense))
-                                {
-                                    if (localSense.Seen && _aggro.Spotted(observerSlot, targetId))
-                                    {
-                                        _lastKnownPositions.ObserveVisual(
-                                            localObserverId, targetLastingId, localSense.Tick, localSense.Place, seen: true);
+                        // Civilians and shopkeepers may be recorded as witnesses, but they do not
+                        // deliver the mod's staged stealth warnings. Those lines belong exclusively
+                        // to guards; native crime/dialogue events remain untouched.
 
-                                        if (_lastKnownPositions.TryGetWarningCount(localObserverId, targetLastingId, out int localWarnings) &&
-                                            localWarnings < 3 &&
-                                            _lastKnownPositions.TryGet(localObserverId, targetLastingId, out var localState) &&
-                                            (localWarnings == 0 || localState.SightLostAfterWarning))
-                                        {
-                                            if (localWarnings < 2)
-                                            {
-                                                string warningText = localWarnings == 0
-                                                    ? "I'm watching you. That's your first warning."
-                                                    : "Go ahead, make my day.";
-
-                                                if (_dialogue is not null && _dialogue.Say(
-                                                        world, watcher.Looker, warningText,
-                                                        new SpeechOptions
-                                                        {
-                                                            Seconds = 3.5f,
-                                                            Interrupting = true,
-                                                            Logged = true,
-                                                            Facing = targetId,
-                                                            OnlyWhenFree = true
-                                                        }) &&
-                                                    _lastKnownPositions.TryMarkWarningIssued(localObserverId, targetLastingId))
-                                                {
-                                                    _log($"[SR][CivilianResponse][WARNING_{localWarnings + 1}] observer={localObserverId.Value} target={targetLastingId.Value} text={warningText}");
-                                                }
-                                            }
-                                            else
-                                            {
-                                                bool isShopkeeper = TownGuardEligibility.IsShopkeeperJob(runningRow);
-                                                string alarmText = isShopkeeper
-                                                    ? "HELP! GUARDS! I'M BEING ROBBED!"
-                                                    : "HELP! GUARDS! SOMEONE IS SNEAKING AROUND!";
-
-                                                if (_dialogue is not null && _dialogue.Say(
-                                                        world, watcher.Looker, alarmText,
-                                                        new SpeechOptions
-                                                        {
-                                                            Seconds = 4.0f,
-                                                            Interrupting = true,
-                                                            Logged = true,
-                                                            Facing = targetId,
-                                                            OnlyWhenFree = true
-                                                        }) &&
-                                                    _lastKnownPositions.TryMarkAttackIssued(localObserverId, targetLastingId))
-                                                {
-                                                    AlertNearbyGuards(world, table.Next[observerSlot].Position);
-                                                    _log($"[SR][CivilianResponse][ALARM] observer={localObserverId.Value} target={targetLastingId.Value} kind={(isShopkeeper ? "Shopkeeper" : "Civilian")} text={alarmText}");
-                                                }
-                                            }
-                                        }
-                                    }
-                                    else if (!localSense.Seen)
-                                    {
-                                        _lastKnownPositions.TryMarkSightLost(localObserverId, targetLastingId);
-                                    }
-                                }
-                            }
-                        }
-
-                        RestoreInvestigationSpeed(observer, EnsureLastingId(world, watcher.Looker, observer));
-                        continue;
                     }
 
                     bool hasSenseEntry = false;
@@ -348,7 +277,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                                         Interrupting = true,
                                         Logged = true,
                                         Facing = targetId,
-                                        OnlyWhenFree = true
+                                        OnlyWhenFree = false
                                     }) &&
                                 _lastKnownPositions.TryMarkWarningIssued(record.Observer, record.Target))
                             {
