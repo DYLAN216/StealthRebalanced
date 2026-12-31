@@ -65,8 +65,19 @@ public sealed class TownGuardEligibilityTests
             TaskType.MoveCusOrdered, hasResponseRecord: true, response, currentTick: 105, maxAgeTicks: 10));
         Assert.False(TownGuardEligibility.IsActiveResponseContinuation(
             TaskType.MoveCusOrdered, hasResponseRecord: false, response, currentTick: 105, maxAgeTicks: 10));
-        Assert.True(TownGuardEligibility.IsActiveResponseContinuation(
+        Assert.False(TownGuardEligibility.IsActiveResponseContinuation(
             TaskType.MoveCusOrdered, hasResponseRecord: true, response, currentTick: 111, maxAgeTicks: 10));
+
+        var dispatched = response with
+        {
+            InvestigationIssued = true,
+            SearchStartedTick = 105,
+            SearchDeadlineTick = 130
+        };
+        Assert.True(TownGuardEligibility.IsActiveResponseContinuation(
+            TaskType.MoveCusOrdered, hasResponseRecord: true, dispatched, currentTick: 120, maxAgeTicks: 10));
+        Assert.False(TownGuardEligibility.IsActiveResponseContinuation(
+            TaskType.MoveCusOrdered, hasResponseRecord: true, dispatched, currentTick: 131, maxAgeTicks: 10));
         Assert.False(TownGuardEligibility.IsActiveResponseContinuation(
             TaskType.Patrol, hasResponseRecord: true, response, currentTick: 105, maxAgeTicks: 10));
     }
