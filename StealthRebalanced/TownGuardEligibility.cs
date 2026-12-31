@@ -1,4 +1,5 @@
 using Meitou.Data.Gameplay.Ai;
+using StealthRebalanced.Perception;
 
 namespace StealthRebalanced;
 
@@ -72,6 +73,25 @@ internal static class TownGuardEligibility
         TaskType.StandAtGuardNodeHomebuildingIndoorsOnly or    // 268: Static guard indoors
         TaskType.Patrol or                                      // 22: Patrolling
         TaskType.PatrolTown;                                    // 36: Patrolling town
+
+    /// <summary>
+    /// A MoveCusOrdered row may continue a response only for a recently seen pair that was
+    /// already recorded by the guard-perception system. It never establishes guard eligibility
+    /// on its own.
+    /// </summary>
+    internal static bool IsActiveResponseContinuation(
+        TaskType? runningRow,
+        bool hasResponseRecord,
+        LastKnownPositionRecord response,
+        long currentTick,
+        long maxAgeTicks) =>
+        runningRow == TaskType.MoveCusOrdered &&
+        hasResponseRecord &&
+        currentTick >= response.SeenTick &&
+        maxAgeTicks >= 0 &&
+        currentTick - response.SeenTick <= maxAgeTicks &&
+        response.WarningCount < 3 &&
+        !response.AttackIssued;
 
     /// <summary>
     /// Positive allow-list for local civilian witnesses. Unknown jobs deliberately do not
