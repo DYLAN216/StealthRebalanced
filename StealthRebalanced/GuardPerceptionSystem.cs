@@ -179,8 +179,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                              civilianMemory.Time > previousAlarmTime))
                         {
                             _civilianAlarmTimes[alarmPair] = civilianMemory.Time;
-                            AlertNearbyGuards(world, observerPosition);
-                            _log($"[SR][CivilianAlarm][INTRUDER_FOUND] witness={observerLastingId.Value} target={targetLastingId.Value} squad={observer.SquadId} ageSeconds={alarmAgeHours * 3600.0:F2}");
+                            _log($"[SR][CivilianAlarm][INTRUDER_FOUND] witness={observerLastingId.Value} target={targetLastingId.Value} squad={observer.SquadId} ageSeconds={alarmAgeHours * 3600.0:F2} action=deferred-to-warning-sequence");
                         }
                     }
 
