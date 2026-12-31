@@ -77,6 +77,27 @@ public sealed class LastKnownPositionJournalTests
     }
 
     [Fact]
+    public void ThirdReacquisition_ArmsAttackOnlyAfterSecondWarningAndSightLoss()
+    {
+        var journal = new LastKnownPositionJournal();
+        var observer = new LastingId(11UL);
+        var target = new LastingId(22UL);
+        journal.ObserveVisual(observer, target, 20, new Vector3(8, 0, 2), seen: true);
+
+        Assert.True(journal.TryMarkWarningIssued(observer, target));
+        Assert.True(journal.TryMarkSightLost(observer, target));
+        Assert.True(journal.TryMarkWarningIssued(observer, target));
+        Assert.True(journal.TryMarkSightLost(observer, target));
+
+        Assert.True(journal.TryMarkAttackIssued(observer, target));
+        Assert.False(journal.TryMarkAttackIssued(observer, target));
+        Assert.True(journal.TryGetWarningCount(observer, target, out int count));
+        Assert.Equal(3, count);
+        Assert.True(journal.TryGet(observer, target, out var record));
+        Assert.True(record.AttackIssued);
+    }
+
+    [Fact]
     public void InspectionHold_StartsOnceAndCompletesAfterArrival()
     {
         var journal = new LastKnownPositionJournal();
