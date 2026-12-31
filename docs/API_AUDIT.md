@@ -63,7 +63,7 @@ For Stealth Rebalanced, the practical contract is:
 
 It stores the latest record for each observer-target pair, keyed by `LastingId`, with the native exposure, faction IDs, sense-entry presence/fade/seen/heard values, sense tick/place and spot-meter-full flag. The journal is bounded to 256 pairs, expires records outside the same native four-second window, participates in state hashing and persists without world-local `CharacterId` values.
 
-The adapter is deliberately read-only. It does not yet decide whether an observer is a shop guard, whether the player is trespassing, whether a detected character is an intruder, or what response AI should take. The `Detected` source remains ambiguous when the native forced-notice path and spot-meter path overlap.
+The adapter does not modify or reimplement native perception. The response layer classifies local guards using the active AI job row plus the observer faction matching `PopulationData.FactionOfSite(PopulationData.TownAt(position))`. For a previously eligible guard/player pair, a recent last-known-position record permits the system to retain eligibility while the mod's own `MoveCusOrdered` approach order replaces the native guard job row. This continuation is scoped to that recorded pair and the native watcher window; `MoveCusOrdered` alone never makes an NPC a guard. Civilians, visitors, unknown jobs, Shinobi and combatants remain excluded from guard orders. The `Detected` source remains ambiguous when the native forced-notice path and spot-meter path overlap.
 
 ## Remaining gaps that still block parts of runtime implementation
 
