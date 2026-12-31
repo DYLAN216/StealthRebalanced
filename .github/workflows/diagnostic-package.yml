@@ -4,6 +4,7 @@ name: Diagnostic mod package
   push:
     branches:
       - feature/perception-diagnostics
+      - feature/guard-last-known-position
   workflow_dispatch:
 
 permissions:
