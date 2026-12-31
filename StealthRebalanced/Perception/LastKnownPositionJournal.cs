@@ -45,7 +45,7 @@ public sealed class LastKnownPositionJournal
         {
             if (_records[index].SeenTick > tick)
                 return false;
-            _records[index] = new(observer, target, tick, position, InvestigationIssued: false, WarningIssued: _records[index].WarningIssued);
+            _records[index] = new(observer, target, tick, position, InvestigationIssued: false, WarningIssued: _records[index].WarningIssued, InspectionStartedTick: -1, InspectionCompleted: false);
             return true;
         }
 
