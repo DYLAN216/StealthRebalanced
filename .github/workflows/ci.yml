@@ -67,7 +67,7 @@ jobs:
   upstream-compatibility:
     uses: TheIvoryDisaster/GutenStructure/.github/workflows/upstream-compatibility.yml@94ed9f86416632a307269bf29bc877c9a6190feb
   package-validation:
-    uses: TheIvoryDisaster/GutenStructure/.github/workflows/package-validation.yml@5dc76952e11014b8c75699e92b4886f43607fa02
+    uses: TheIvoryDisaster/GutenStructure/.github/workflows/package-validation.yml@5dc76952e11014b8c75699f474734c4e444eb5ea
     with:
       mod-folder: StealthRebalanced
       empty-data-mod: true
