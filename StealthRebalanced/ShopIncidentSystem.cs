@@ -2,6 +2,7 @@ using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Crime;
 using Meitou.Simulation.Trading;
+using Meitou.Simulation.Dialogue;
 using Meitou.Data.Gameplay.Ai;
 using System.Numerics;
 using StealthRebalanced.Incidents;
@@ -21,14 +22,16 @@ internal sealed class ShopIncidentSystem :
 {
     private readonly ShopIncidentJournal _journal = new();
     private readonly StealthRebalancedSettings _settings;
+    private readonly DialogueSystem? _dialogue;
     private readonly Queue<CrimeEvent> _pendingAlarms = new();
     private readonly HashSet<(long Tick, CharacterId Culprit, CharacterId Witness, CrimeCode Code)> _seenIncidents = new();
     private const float AlarmGuardRadius = 30f;
     private const int MaxPendingAlarms = 64;
 
-    public ShopIncidentSystem(StealthRebalancedSettings settings)
+    public ShopIncidentSystem(StealthRebalancedSettings settings, DialogueSystem? dialogue)
     {
         _settings = settings;
+        _dialogue = dialogue;
     }
 
     public void CrimeNoted(World world, in CrimeEvent crime)
