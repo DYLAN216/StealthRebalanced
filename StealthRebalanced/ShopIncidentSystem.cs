@@ -100,7 +100,9 @@ internal sealed class ShopIncidentSystem :
                     continue;
 
                 var guardId = table.IdOf(guardSlot);
-                var order = world.GiveOrder(guardId, TaskType.MoveCusOrdered, point: incidentPosition);
+                // Preserve any current combat order; the response movement must not
+                // replace a focused attack or other active player order.
+                var order = world.GiveOrder(guardId, TaskType.MoveCusOrdered, point: incidentPosition, queued: true);
 
             }
         }
