@@ -124,7 +124,16 @@ public sealed class LastKnownPositionJournal
         return true;
     }
 
-    public bool TryMarkAttackIssued(LastingId observer, LastingId target)\n    {\n        int index = _records.FindIndex(x => x.Observer == observer && x.Target == target);\n        if (index < 0 || _records[index].AttackIssued || _records[index].WarningCount != 2 || !_records[index].SightLostAfterWarning)\n            return false;\n        _records[index] = _records[index] with { WarningCount = 3, AttackIssued = true, SightLostAfterWarning = false };\n        return true;\n    }\n\n    public bool TryMarkSightLost(LastingId observer, LastingId target)
+    public bool TryMarkAttackIssued(LastingId observer, LastingId target)
+    {
+        int index = _records.FindIndex(x => x.Observer == observer && x.Target == target);
+        if (index < 0 || _records[index].AttackIssued || _records[index].WarningCount != 2 || !_records[index].SightLostAfterWarning)
+            return false;
+        _records[index] = _records[index] with { WarningCount = 3, AttackIssued = true, SightLostAfterWarning = false };
+        return true;
+    }
+
+    public bool TryMarkSightLost(LastingId observer, LastingId target)
     {
         int index = _records.FindIndex(x => x.Observer == observer && x.Target == target);
         if (index < 0 || _records[index].WarningCount == 0 || _records[index].SightLostAfterWarning)
