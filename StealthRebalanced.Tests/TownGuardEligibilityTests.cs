@@ -93,11 +93,8 @@ public sealed class TownGuardEligibilityTests
             TaskType.MoveCusOrdered, true, completedWarnings, 105, 10));
     }
 
-    [Theory]
-    [InlineData(-1, -1)]
-    [InlineData(999, 22)]
-    [InlineData(22, 999)]
-    public void GuardRoleDoesNotDependOnTownOrFaction(int characterFaction, int townFaction)
+    [Fact]
+    public void GuardEligibilityUsesOnlyTheActiveJobAndCombatState()
     {
         Assert.True(TownGuardEligibility.IsEligibleLocalGuard(
             TaskType.Patrol, inCombat: false, out var reason));
