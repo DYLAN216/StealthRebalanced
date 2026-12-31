@@ -1,6 +1,7 @@
 using GutenStructure.Localisation;
 using GutenStructure.WhatsNew;
 using Meitou.Modding;
+using Meitou.Simulation;
 using Meitou.Simulation.Aggro;
 using Meitou.Simulation.Dialogue;
 
