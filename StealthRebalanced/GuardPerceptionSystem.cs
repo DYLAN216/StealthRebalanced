@@ -282,12 +282,31 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     if (record.HasSenseEntry && !record.Seen)
                         _lastKnownPositions.TryMarkSightLost(record.Observer, record.Target);
 
-                    // Once visual contact is gone, send one standard move order to the last visual
-                    // position. While the guard is still travelling, cap its walk at a brisk pursuit pace;
-                    // the cap is removed as soon as it reaches the remembered area or regains sight.
+                    // While a local guard follows a player who is still sneaking, let it run
+                    // with a 1.5x walking-speed cap until it reaches warning distance. This is
+                    // temporary and shares the same restore path as LKP investigation speed.
                     if (record.Seen)
                     {
-                        RestoreInvestigationSpeed(observer, record.Observer);
+                        Vector3 currentPlayerPosition = table.Next[targetSlot].Position;
+                        float pursuitDistanceSquared = Vector3.DistanceSquared(
+                            observerPosition, currentPlayerPosition);
+                        bool activelyFollowingSneakingPlayer =
+                            eligibleLocalGuard && waitingForWarning &&
+                            pursuitDistanceSquared > 4.0f * 4.0f;
+
+                        if (activelyFollowingSneakingPlayer)
+                        {
+                            if (!_investigationOriginalSpeedModes.ContainsKey(record.Observer))
+                                _investigationOriginalSpeedModes.Add(record.Observer, observer.RunSpeed);
+                            observer.RunSpeed = (byte)SpeedMode.Run;
+                            observer.SpeedCaps.Set(
+                                "stealth.rebalanced.investigation",
+                                Math.Max(0.1f, table.Next[observerSlot].WalkSpeed * 1.5f));
+                        }
+                        else
+                        {
+                            RestoreInvestigationSpeed(observer, record.Observer);
+                        }
                     }
                     else if (_lastKnownPositions.TryGet(record.Observer, record.Target, out var lastKnown))
                     {
