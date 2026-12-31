@@ -87,8 +87,7 @@ internal sealed class ShopIncidentSystem :
 
                 var guardId = table.IdOf(guardSlot);
                 var order = world.GiveOrder(guardId, TaskType.MoveCusOrdered, point: incidentPosition);
-                if (order.CanRun)
-                    _settings.Log?.Invoke($"[SR][ShopAlarm] witness={crime.Witness} guard={guardId} crime={crime.Code} position=({incidentPosition.X:F2},{incidentPosition.Y:F2},{incidentPosition.Z:F2})");
+
             }
         }
     }
