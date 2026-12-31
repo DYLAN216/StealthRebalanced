@@ -130,14 +130,12 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     // recently observed, already-qualified guard/player response pair. This keeps
                     // the guard eligible while its own approach order replaces the native job row,
                     // without promoting civilians, visitors or unrelated movers.
+                    bool hasActiveResponse = _lastKnownPositions.TryGet(
+                        observerLastingId, targetLastingId, out var activeResponse);
                     if (!eligibleLocalGuard &&
                         eligibilityReason == "NotGuardJob" &&
-                        runningRow == TaskType.MoveCusOrdered &&
-                        _lastKnownPositions.TryGet(observerLastingId, targetLastingId, out var activeResponse) &&
-                        world.Tick >= activeResponse.SeenTick &&
-                        world.Tick - activeResponse.SeenTick <= maxAgeTicks &&
-                        activeResponse.WarningCount < 3 &&
-                        !activeResponse.AttackIssued)
+                        TownGuardEligibility.IsActiveResponseContinuation(
+                            runningRow, hasActiveResponse, activeResponse, world.Tick, maxAgeTicks))
                     {
                         eligibleLocalGuard = true;
                         eligibilityReason = "ActiveGuardResponse";
