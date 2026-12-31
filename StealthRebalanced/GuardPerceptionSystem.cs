@@ -22,7 +22,6 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
 {
     private readonly AggroSystem? _aggro;
     private readonly PopulationData _population;
-    private readonly int _shinobiFaction;
     private readonly DialogueSystem? _dialogue;
     private readonly Action<string> _log;
     private readonly GuardPerceptionJournal _journal = new();
@@ -45,7 +44,6 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     {
         _aggro = aggro;
         _population = population;
-        _shinobiFaction = population.FactionIndex("14491-rebirth.mod");
         _dialogue = dialogue;
         _log = log;
         _log(aggro is null
@@ -130,8 +128,6 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     // Only local guards may investigate or escalate. Visitors, civilians,
                     // traders and Shinobi remain witnesses only and never receive aggressive orders.
                     var observerPosition = table.Next[observerSlot].Position;
-                    int observerTown = _population.TownAt(observerPosition);
-                    int observerTownFaction = _population.FactionOfSite(observerTown);
                     var runningRow = observer.Running?.Row;
                     var observerLastingId = EnsureLastingId(world, watcher.Looker, observer);
                     if (observerLastingId.IsNone)
@@ -141,8 +137,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                     }
 
                     bool eligibleLocalGuard = TownGuardEligibility.IsEligibleLocalGuard(
-                        observer.Faction, runningRow, observer.InCombat,
-                        observerTownFaction, _shinobiFaction, out string eligibilityReason);
+                        runningRow, observer.InCombat, out string eligibilityReason);
                     bool eligibleCivilian = TownGuardEligibility.IsLocalCivilianJob(runningRow) ||
                         TownGuardEligibility.IsShopkeeperJob(runningRow);
 
@@ -188,7 +183,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         world.Tick - lastEligibilityLogTick >= 120)
                     {
                         _eligibilityDiagnosticTicks[diagnosticObserver] = world.Tick;
-                        _log($"[SR][GuardEligibility][SAMPLE] tick={world.Tick} observer={watcher.Looker} target={targetId} position=({observerPosition.X:F2},{observerPosition.Y:F2},{observerPosition.Z:F2}) characterFaction={observer.Faction} runningRow={runningRow?.ToString() ?? "None"} runningRowId={(runningRow.HasValue ? (int)runningRow.Value : -1)} inCombat={observer.InCombat} townId={observerTown} townFaction={observerTownFaction} shinobiFaction={_shinobiFaction} eligible={eligibleLocalGuard} reason={eligibilityReason}");
+                        _log($"[SR][GuardEligibility][SAMPLE] tick={world.Tick} observer={watcher.Looker} target={targetId} position=({observerPosition.X:F2},{observerPosition.Y:F2},{observerPosition.Z:F2}) characterFaction={observer.Faction} runningRow={runningRow?.ToString() ?? "None"} runningRowId={(runningRow.HasValue ? (int)runningRow.Value : -1)} inCombat={observer.InCombat} eligible={eligibleLocalGuard} reason={eligibilityReason}");
                     }
 
                     if (!eligibleLocalGuard && !eligibleCivilian)
@@ -559,11 +554,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
             if (Vector3.DistanceSquared(guardPosition, incidentPosition) > radiusSquared)
                 continue;
 
-            int town = _population.TownAt(guardPosition);
-            int townFaction = _population.FactionOfSite(town);
             if (!TownGuardEligibility.IsEligibleLocalGuard(
-                    guard.Faction, guard.Running?.Row, guard.InCombat,
-                    townFaction, _shinobiFaction, out _))
+                    guard.Running?.Row, guard.InCombat, out _))
                 continue;
 
             var guardId = table.IdOf(slot);
