@@ -145,16 +145,22 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         _log($"[SR][Perception][LKP] observer={record.Observer.Value} target={record.Target.Value} seenTick={record.SenseTick} position=({record.SensePlace.X:F2},{record.SensePlace.Y:F2},{record.SensePlace.Z:F2})");
                     }
 
-                    // Test response: when native sight fully spots a player, issue one ambient warning.
-                    // This is presentation only; it does not trigger a crime or arrest dialogue.
-                    if (record.Seen && record.SpotMeterFull &&
-                        _lastKnownPositions.TryGet(record.Observer, record.Target, out var warningState) &&
-                        !warningState.WarningIssued)
+                    // First full visual spot warns once. If sight is then genuinely lost and
+                    // the guard sees the player in stealth again, issue the second warning.
+                    // The warning counter is per guard/player pair and is persisted with the LKP.
+                    if (record.HasSenseEntry && record.Seen && record.SpotMeterFull &&
+                        _lastKnownPositions.TryGetWarningCount(record.Observer, record.Target, out int warningCount) &&
+                        warningCount < 2 &&
+                        (warningCount == 0 || _lastKnownPositions.TryGet(record.Observer, record.Target, out var priorWarning) && priorWarning.SightLostAfterWarning))
                     {
+                        string warningText = warningCount == 0
+                            ? "I'm watching you. That's your first warning."
+                            : "Go ahead, make my day.";
+
                         if (_dialogue is not null && _dialogue.Say(
                                 world,
                                 watcher.Looker,
-                                "Stop right there!",
+                                warningText,
                                 new SpeechOptions
                                 {
                                     Seconds = 3.5f,
@@ -162,11 +168,15 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                                     Logged = true,
                                     Facing = targetId,
                                     OnlyWhenFree = true
-                                }))
+                                }) &&
+                            _lastKnownPositions.TryMarkWarningIssued(record.Observer, record.Target))
                         {
-                            _lastKnownPositions.TryMarkWarningIssued(record.Observer, record.Target);
-                            _log($"[SR][GuardResponse][WARNING] observer={record.Observer.Value} target={record.Target.Value} text=Stop right there!");
+                            _log($"[SR][GuardResponse][WARNING_{warningCount + 1}] observer={record.Observer.Value} target={record.Target.Value} text={warningText}");
                         }
+                    }
+                    else if (record.HasSenseEntry && !record.Seen)
+                    {
+                        _lastKnownPositions.TryMarkSightLost(record.Observer, record.Target);
                     }
 
                     // Once visual contact is gone, send one standard move order to the last visual
