@@ -534,7 +534,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
             }
             else if (_civilianAlertedTargets.Add(response.Target))
             {
-                AlertNearbyGuards(world, response.Observer, response.Target, response.Position);
+                AlertNearbyGuards(world, response.Target, response.Position);
                 _lastKnownPositions.TryMarkAttackIssued(response.Observer, response.Target);
                 _log($"[SR][CivilianResponse][ALARM] witness={response.Observer.Value} target={response.Target.Value}");
             }
@@ -544,7 +544,7 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private static long SecondsToTicks(World world, int seconds) =>
         Math.Max(1L, (long)Math.Ceiling(seconds / Math.Max(0.001f, world.TickSeconds)));
 
-    private void AlertNearbyGuards(World world, LastingId witnessId, LastingId targetId, Vector3 incidentPosition)
+    private void AlertNearbyGuards(World world, LastingId targetId, Vector3 incidentPosition)
     {
         var table = world.Characters;
         float radiusSquared = 30f * 30f;
