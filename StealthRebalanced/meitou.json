@@ -1,0 +1,10 @@
+{
+  "id": "stealth.rebalanced",
+  "version": "0.1.1",
+  "apiVersion": 2,
+  "gameVersion": ">=0.56.0",
+  "assemblies": [
+    "StealthRebalanced.dll"
+  ],
+  "entry": "StealthRebalanced.ModEntry"
+}
