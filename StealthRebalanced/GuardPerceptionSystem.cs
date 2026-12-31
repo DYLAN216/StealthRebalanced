@@ -145,33 +145,54 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         _log($"[SR][Perception][LKP] observer={record.Observer.Value} target={record.Target.Value} seenTick={record.SenseTick} position=({record.SensePlace.X:F2},{record.SensePlace.Y:F2},{record.SensePlace.Z:F2})");
                     }
 
-                    // First full visual spot warns once. If sight is then genuinely lost and
-                    // the guard sees the player in stealth again, issue the second warning.
-                    // The warning counter is per guard/player pair and is persisted with the LKP.
+                    // Escalation is per guard/player pair: first sight warns, loss of sight arms
+                    // the next step, and each genuine reacquisition advances exactly one step.
                     if (record.HasSenseEntry && record.Seen && record.SpotMeterFull &&
                         _lastKnownPositions.TryGetWarningCount(record.Observer, record.Target, out int warningCount) &&
-                        warningCount < 2 &&
-                        (warningCount == 0 || _lastKnownPositions.TryGet(record.Observer, record.Target, out var priorWarning) && priorWarning.SightLostAfterWarning))
+                        warningCount < 3 &&
+                        _lastKnownPositions.TryGet(record.Observer, record.Target, out var escalationState) &&
+                        (warningCount == 0 || escalationState.SightLostAfterWarning))
                     {
-                        string warningText = warningCount == 0
-                            ? "I'm watching you. That's your first warning."
-                            : "Go ahead, make my day.";
-
-                        if (_dialogue is not null && _dialogue.Say(
-                                world,
-                                watcher.Looker,
-                                warningText,
-                                new SpeechOptions
-                                {
-                                    Seconds = 3.5f,
-                                    Interrupting = true,
-                                    Logged = true,
-                                    Facing = targetId,
-                                    OnlyWhenFree = true
-                                }) &&
-                            _lastKnownPositions.TryMarkWarningIssued(record.Observer, record.Target))
+                        if (warningCount < 2)
                         {
-                            _log($"[SR][GuardResponse][WARNING_{warningCount + 1}] observer={record.Observer.Value} target={record.Target.Value} text={warningText}");
+                            string warningText = warningCount == 0
+                                ? "I'm watching you. That's your first warning."
+                                : "Go ahead, make my day.";
+
+                            if (_dialogue is not null && _dialogue.Say(
+                                    world,
+                                    watcher.Looker,
+                                    warningText,
+                                    new SpeechOptions
+                                    {
+                                        Seconds = 3.5f,
+                                        Interrupting = true,
+                                        Logged = true,
+                                        Facing = targetId,
+                                        OnlyWhenFree = true
+                                    }) &&
+                                _lastKnownPositions.TryMarkWarningIssued(record.Observer, record.Target))
+                            {
+                                _log($"[SR][GuardResponse][WARNING_{warningCount + 1}] observer={record.Observer.Value} target={record.Target.Value} text={warningText}");
+                            }
+                        }
+                        else
+                        {
+                            // TaskType 5 is the native focused "Attack Target" task. Unlike
+                            // MeleeAttack (an AI goal task), this gives the guard a specific target.
+                            var attack = world.GiveOrder(
+                                watcher.Looker,
+                                TaskType.FocusedMeleeAttack,
+                                targetId);
+                            if (attack.CanRun && _lastKnownPositions.TryMarkAttackIssued(record.Observer, record.Target))
+                            {
+                                observer.SpeedCaps.Remove("stealth.rebalanced.investigation");
+                                _log($"[SR][GuardResponse][ATTACK] observer={record.Observer.Value} target={record.Target.Value} task={TaskType.FocusedMeleeAttack} result={attack}");
+                            }
+                            else
+                            {
+                                _log($"[SR][GuardResponse][ATTACK_BLOCKED] observer={record.Observer.Value} target={record.Target.Value} result={attack}");
+                            }
                         }
                     }
                     else if (record.HasSenseEntry && !record.Seen)
