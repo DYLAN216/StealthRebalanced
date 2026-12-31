@@ -32,6 +32,8 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
     private readonly Dictionary<LastingId, byte> _investigationOriginalSpeedModes = new();
     // Diagnostic-only throttle: one eligibility sample per observer/target pair every 120 ticks.
     private readonly Dictionary<CharacterId, long> _eligibilityDiagnosticTicks = new();
+    // Throttle pursuit destination refreshes per guard/player pair while the player remains visible in stealth.
+    private readonly Dictionary<(LastingId Observer, LastingId Target), long> _warningApproachOrderTicks = new();
     private long _nextSummaryTick;
     private bool _reportedMissingAggro;
 
@@ -261,9 +263,55 @@ internal sealed class GuardPerceptionSystem : ITickSystem, IModSaveData, IStateH
                         _log($"[SR][Perception][LKP] observer={record.Observer.Value} target={record.Target.Value} seenTick={record.SenseTick} position=({record.SensePlace.X:F2},{record.SensePlace.Y:F2},{record.SensePlace.Z:F2})");
                     }
 
+                    // A visible player who remains in stealth must not be able to keep stealing
+                    // from a distance. Bring the guard close enough to issue the warning first.
+                    // The movement destination is refreshed at a low frequency so a moving player
+                    // cannot simply walk away while the guard keeps heading to a stale position.
+                    int currentWarningCount = _lastKnownPositions.TryGetWarningCount(record.Observer, record.Target, out int warningCountForApproach)
+                        ? warningCountForApproach
+                        : 0;
+                    bool waitingForWarning = currentWarningCount < 2 &&
+                        (currentWarningCount == 0 ||
+                         (_lastKnownPositions.TryGet(record.Observer, record.Target, out var approachState) &&
+                          approachState.SightLostAfterWarning));
+                    if (record.HasSenseEntry && record.Seen && waitingForWarning)
+                    {
+                        Vector3 playerPosition = table.Next[targetSlot].Position;
+                        float distanceSquared = Vector3.DistanceSquared(observerPosition, playerPosition);
+                        const float warningDistance = 4.0f;
+                        if (distanceSquared > warningDistance * warningDistance)
+                        {
+                            long refreshInterval = Math.Max(1L, (long)Math.Ceiling(1.0 / Math.Max(0.001f, world.TickSeconds)));
+                            var pair = (record.Observer, record.Target);
+                            if (!_warningApproachOrderTicks.TryGetValue(pair, out long lastOrderTick) ||
+                                world.Tick - lastOrderTick >= refreshInterval)
+                            {
+                                var approach = world.GiveOrder(
+                                    watcher.Looker,
+                                    TaskType.MoveCusOrdered,
+                                    point: playerPosition);
+                                if (approach.CanRun)
+                                {
+                                    _warningApproachOrderTicks[pair] = world.Tick;
+                                    _log($"[SR][GuardResponse][APPROACH_FOR_WARNING] observer={record.Observer.Value} target={record.Target.Value} distance={Math.Sqrt(distanceSquared):F2} destination=({playerPosition.X:F2},{playerPosition.Y:F2},{playerPosition.Z:F2}) result={approach}");
+                                }
+                                else
+                                {
+                                    _log($"[SR][GuardResponse][APPROACH_BLOCKED] observer={record.Observer.Value} target={record.Target.Value} result={approach}");
+                                }
+                            }
+                        }
+                        else
+                        {
+                            _warningApproachOrderTicks.Remove((record.Observer, record.Target));
+                        }
+                    }
+
                     // Escalation is per guard/player pair: first sight warns, loss of sight arms
                     // the next step, and each genuine reacquisition advances exactly one step.
+                    // Warnings are issued only once the guard has physically closed to warning distance.
                     if (record.HasSenseEntry && record.Seen && record.SpotMeterFull &&
+                        Vector3.DistanceSquared(observerPosition, table.Next[targetSlot].Position) <= 16f &&
                         _lastKnownPositions.TryGetWarningCount(record.Observer, record.Target, out int warningCount) &&
                         warningCount < 3 &&
                         _lastKnownPositions.TryGet(record.Observer, record.Target, out var escalationState) &&
