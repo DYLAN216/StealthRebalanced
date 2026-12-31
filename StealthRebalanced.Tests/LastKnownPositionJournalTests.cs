@@ -37,6 +37,26 @@ public sealed class LastKnownPositionJournalTests
         Assert.Equal(new Vector3(8, 0, 2), record.Position);
     }
 
+
+    [Fact]
+    public void ResponseLatches_AreOneShotUntilFreshVisualContact()
+    {
+        var journal = new LastKnownPositionJournal();
+        var observer = new LastingId(11UL);
+        var target = new LastingId(22UL);
+        journal.ObserveVisual(observer, target, 20, new Vector3(8, 0, 2), seen: true);
+
+        Assert.True(journal.TryMarkWarningIssued(observer, target));
+        Assert.False(journal.TryMarkWarningIssued(observer, target));
+        Assert.True(journal.TryMarkInvestigationIssued(observer, target));
+        Assert.False(journal.TryMarkInvestigationIssued(observer, target));
+
+        journal.ObserveVisual(observer, target, 30, new Vector3(9, 0, 3), seen: true);
+        Assert.True(journal.TryGet(observer, target, out var record));
+        Assert.False(record.InvestigationIssued);
+        Assert.True(record.WarningIssued);
+    }
+
     [Fact]
     public void SaveData_RoundTripsLastKnownVisualPosition()
     {
