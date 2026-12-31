@@ -22,7 +22,8 @@ public readonly record struct LastKnownPositionRecord(
     long NextTransitionTick = -1,
     long SearchStartedTick = -1,
     long SearchDeadlineTick = -1,
-    bool StealthPaused = false,\n    long PauseStartedTick = -1);
+    bool StealthPaused = false,
+    long PauseStartedTick = -1);
 
 /// <summary>
 /// Bounded durable state for one observer/target response. Visual position is updated only by
@@ -246,7 +247,8 @@ public sealed class LastKnownPositionJournal
             h.Add(r.InspectionCompleted); h.Add(r.WarningCount); h.Add(r.SightLostAfterWarning); h.Add(r.AttackIssued);
             h.Add((int)r.NextTransitionTick); h.Add((int)(r.NextTransitionTick >> 32));
             h.Add((int)r.SearchStartedTick); h.Add((int)(r.SearchStartedTick >> 32));
-            h.Add((int)r.SearchDeadlineTick); h.Add((int)(r.SearchDeadlineTick >> 32)); h.Add(r.StealthPaused);\n            h.Add((int)r.PauseStartedTick); h.Add((int)(r.PauseStartedTick >> 32));
+            h.Add((int)r.SearchDeadlineTick); h.Add((int)(r.SearchDeadlineTick >> 32)); h.Add(r.StealthPaused);
+            h.Add((int)r.PauseStartedTick); h.Add((int)(r.PauseStartedTick >> 32));
         }
     }
 }
